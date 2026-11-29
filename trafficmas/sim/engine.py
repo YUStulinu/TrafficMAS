@@ -23,7 +23,7 @@ DEFAULTS = {
     "name": "scenario",
     "demand": {"rate": 1800, "duration": 3600, "profile": "constant"},
     "drain": 1200,
-    "bus": {"latency": 0.1, "jitter": 0.0, "loss": 0.0},
+    "bus": {"latency": 0.1, "jitter": 0.0, "loss": 0.0, "log": False},
     "coordinator": {"zones": 2, "status_interval": 10.0, "info_interval": 30.0, "spill_threshold": 0.85},
     "routing": {"horizon": 600.0},
     "emergency": {"mode": "corridor", "vehicles": []},
@@ -201,6 +201,7 @@ class Simulation:
         if self.cfg.get("selfish"):
             out.update(self._selfish_summary(self.cfg["selfish"]["node"]))
         out["wall_time"] = self.wall_time
+        self.bus.write_log()
         return out
 
     def _selfish_summary(self, node: str) -> dict:
