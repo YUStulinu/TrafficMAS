@@ -407,3 +407,7 @@ docs/             figures, demo GIF, project plan
 - Route announcements are counted in whole 30 s slots, and the search assumes that leaving later never gets a vehicle there earlier. With announcements this is only approximately true, so a route can occasionally be a few seconds off the optimum.
 - The upgrade of parts 2 and 3 was tuned on seeds outside the evaluation seeds, like the baselines.
 - The optional reinforcement-learning baseline from the plan was not implemented.
+
+---
+
+[Commit history](https://github.com/YUStulinu/TrafficMAS/commits/main/) · [Contributors](https://github.com/YUStulinu/TrafficMAS/graphs/contributors)
