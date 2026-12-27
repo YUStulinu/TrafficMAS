@@ -221,7 +221,7 @@ Python 3.11 or newer is required. The live view uses `pygame-ce`, the maintained
 | `python -m trafficmas experiment experiments/main.yaml --docs docs` | a full experiment in parallel processes, then statistics and figures |
 | `python -m trafficmas analyze results/main` | statistics and figures again from the saved runs |
 | `python -m trafficmas list` | controllers, scenarios and experiments |
-| `bash scripts/run_all_experiments.sh` | every experiment in this README: about 900 simulations, 10 minutes on 16 cores |
+| `bash scripts/run_all_experiments.sh` | the experiments of sections 1–6: about 900 simulations, 10 minutes on 16 cores (section 7: `experiments/upgrade.yaml` and `experiments/upgrade_tight.yaml`, another 370) |
 
 Options of `run`:
 - `-p key=value` sets a controller parameter, e.g. `-p credits=false`;
@@ -348,7 +348,7 @@ Because of that minimum gain, a re-plan only has to find a route that beats the 
 ## Tests
 
 ```bash
-.venv/Scripts/python -m pytest -q        # 192 tests, under a minute
+.venv/Scripts/python -m pytest -q        # 202 tests, about a minute
 .venv/Scripts/ruff check trafficmas tests scripts
 ```
 
@@ -396,7 +396,7 @@ docs/             figures, demo GIF, project plan
 
 ## Limitations
 
-- The traffic model is mesoscopic, not microscopic. There is no car following or lane changing, and a queue's length counts vehicles, not metres of road. This keeps a one-hour simulation of a city district at a few seconds, which made the roughly 900 runs of the experiments possible.
+- The traffic model is mesoscopic, not microscopic. There is no car following or lane changing, and a queue's length counts vehicles, not metres of road. This keeps a one-hour simulation of a city district at a few seconds, which made the roughly 1270 runs of the experiments possible.
 - Left turns do not yield to oncoming traffic, there are no pedestrians, and right turns on red are not allowed.
 - CO2 is a simple estimate (150 g/km driving, 0.5 g/s idling, 10 g per stop), meant only to compare controllers with each other.
 - The baselines were tuned on the grid with two seeds outside the evaluation seeds:
