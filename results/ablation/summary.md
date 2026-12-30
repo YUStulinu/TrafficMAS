@@ -22,7 +22,7 @@ Tests against **full**: Mann-Whitney U, two-sided, Holm-corrected per metric; Kr
 | Avg. time in system (s) | 0.000136 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. waiting time (s) | 0.000138 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. queue per approach (veh) | 0.000145 | 1 | 1 | 1 | 1 | 0.000913 |
-| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 1 |
+| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 0.000319 |
 | Fairness (Jain index) | 0.00141 | 1 | 1 | 1 | 1 | 0.00504 |
 | Messages per agent per minute | 4.87e-09 | 1 | 0.00848 | 1 | 0.000913 | 0.000913 |
 
@@ -44,7 +44,7 @@ Tests against **full**: Mann-Whitney U, two-sided, Holm-corrected per metric; Kr
 | Avg. time in system (s) | 0.00016 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. waiting time (s) | 0.00016 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. queue per approach (veh) | 0.000164 | 1 | 1 | 1 | 1 | 0.000913 |
-| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 1 |
+| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 0.000319 |
 | Fairness (Jain index) | 0.000134 | 1 | 1 | 1 | 1 | 0.000913 |
 | Messages per agent per minute | 3.5e-08 | 1 | 0.267 | 1 | 0.000913 | 0.000913 |
 
@@ -66,7 +66,7 @@ Tests against **full**: Mann-Whitney U, two-sided, Holm-corrected per metric; Kr
 | Avg. time in system (s) | 9.9e-05 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. waiting time (s) | 9.9e-05 | 1 | 1 | 1 | 1 | 0.000913 |
 | Avg. queue per approach (veh) | 0.000119 | 1 | 1 | 1 | 1 | 0.000913 |
-| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 1 |
+| Spillback (link-seconds) | 2.65e-11 | 1 | 1 | 1 | 1 | 0.000319 |
 | Fairness (Jain index) | 0.000162 | 1 | 1 | 1 | 1 | 0.000913 |
 | Messages per agent per minute | 8.27e-08 | 1 | 1 | 1 | 0.000913 | 0.000913 |
 

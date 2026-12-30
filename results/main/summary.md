@@ -22,9 +22,9 @@ Tests against **negotiation_coord**: Mann-Whitney U, two-sided, Holm-corrected p
 | Avg. waiting time (s) | 4.53e-09 | 0.000731 | 0.000731 | 0.000731 | 1 |
 | Avg. queue per approach (veh) | 4.53e-09 | 0.000731 | 0.000731 | 0.000731 | 1 |
 | Max. queue (veh) | 1.58e-08 | 0.000556 | 0.000556 | 0.000556 | 1 |
-| Spillback (link-seconds) | nan | 1 | 1 | 1 | 1 |
+| Spillback (link-seconds) | 1 | 1 | 1 | 1 | 1 |
 | Throughput (veh/h) | 0.00356 | 0.0183 | 1 | 0.162 | 1 |
-| Completed trips (share) | nan | 1 | 1 | 1 | 1 |
+| Completed trips (share) | 1 | 1 | 1 | 1 | 1 |
 | Fairness (Jain index) | 1.01e-05 | 0.000731 | 0.034 | 0.242 | 1 |
 | CO2 per trip (g) | 1.37e-08 | 0.000731 | 0.0044 | 0.000731 | 1 |
 | Messages per agent per minute | 1.12e-08 | 0.000731 | 0.000731 | 0.000731 | 1 |
@@ -47,9 +47,9 @@ Tests against **negotiation_coord**: Mann-Whitney U, two-sided, Holm-corrected p
 | Avg. waiting time (s) | 1.03e-08 | 0.000731 | 0.000731 | 0.000731 | 1 |
 | Avg. queue per approach (veh) | 3.03e-08 | 0.000731 | 0.000731 | 0.00117 | 0.94 |
 | Max. queue (veh) | 6.16e-07 | 0.000907 | 0.000915 | 0.257 | 1 |
-| Spillback (link-seconds) | 4.2e-06 | 1 | 0.00299 | 1 | 1 |
+| Spillback (link-seconds) | 4.2e-06 | 0.00657 | 0.00299 | 1 | 1 |
 | Throughput (veh/h) | 1.13e-06 | 0.000731 | 0.28 | 0.00231 | 0.94 |
-| Completed trips (share) | nan | 1 | 1 | 1 | 1 |
+| Completed trips (share) | 1 | 1 | 1 | 1 | 1 |
 | Fairness (Jain index) | 1.65e-07 | 0.000731 | 0.000731 | 0.000731 | 0.94 |
 | CO2 per trip (g) | 6.38e-08 | 0.000731 | 0.00099 | 0.00263 | 1 |
 | Messages per agent per minute | 6.56e-09 | 0.000731 | 0.000731 | 0.000731 | 1 |
@@ -74,7 +74,7 @@ Tests against **negotiation_coord**: Mann-Whitney U, two-sided, Holm-corrected p
 | Max. queue (veh) | 4.28e-08 | 0.000254 | 0.000393 | 0.00174 | 1 |
 | Spillback (link-seconds) | 9.95e-09 | 0.000254 | 0.000254 | 0.0119 | 1 |
 | Throughput (veh/h) | 8.67e-06 | 0.000985 | 1 | 0.0219 | 1 |
-| Completed trips (share) | nan | 1 | 1 | 1 | 1 |
+| Completed trips (share) | 1 | 1 | 1 | 1 | 1 |
 | Fairness (Jain index) | 3.26e-07 | 0.000731 | 0.00231 | 0.151 | 0.91 |
 | CO2 per trip (g) | 8.37e-08 | 0.000731 | 0.0116 | 0.00132 | 0.85 |
 | Messages per agent per minute | 7.4e-09 | 0.000731 | 0.000731 | 0.000731 | 0.85 |
@@ -99,7 +99,7 @@ Tests against **negotiation_coord**: Mann-Whitney U, two-sided, Holm-corrected p
 | Max. queue (veh) | 7.66e-08 | 0.000254 | 0.000254 | 0.068 | 1 |
 | Spillback (link-seconds) | 5.42e-09 | 0.000254 | 0.000254 | 0.736 | 1 |
 | Throughput (veh/h) | 0.00301 | 0.0362 | 0.991 | 0.0516 | 0.991 |
-| Completed trips (share) | nan | 1 | 1 | 1 | 1 |
+| Completed trips (share) | 1 | 1 | 1 | 1 | 1 |
 | Fairness (Jain index) | 3.16e-07 | 0.00661 | 0.000731 | 0.0903 | 0.94 |
 | CO2 per trip (g) | 1.6e-08 | 0.000731 | 0.00565 | 0.000731 | 0.94 |
 | Messages per agent per minute | 8.5e-08 | 0.000731 | 0.000731 | 0.000731 | 1 |

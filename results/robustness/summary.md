@@ -22,8 +22,8 @@ Tests against **ideal**: Mann-Whitney U, two-sided, Holm-corrected per metric; K
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Avg. time in system (s) | 0.000226 | 1 | 1 | 1 | 1 | 1 | 0.0011 |
 | Avg. waiting time (s) | 0.000226 | 1 | 1 | 1 | 1 | 1 | 0.0011 |
-| Spillback (link-seconds) | 0.0013 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Ambulance response time (s) | nan | 1 | 1 | 1 | 1 | 1 | 1 |
+| Spillback (link-seconds) | 0.0013 | 1 | 1 | 0.837 | 0.837 | 1 | 0.0357 |
+| Ambulance response time (s) | - | - | - | - | - | - | - |
 | Messages per agent per minute | 9.92e-05 | 1 | 1 | 1 | 1 | 1 | 0.0011 |
 
 ## craiova_center

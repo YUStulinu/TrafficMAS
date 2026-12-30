@@ -6,7 +6,7 @@ Ambulance priority: no priority, local pre-emption and negotiated corridors. Eac
 
 ## grid_emergency
 
-| variant | Ambulance response time (s) | Ambulance delay vs. free flow (s) | Extra delay of other traffic per ambulance (veh-s) | ev_rejections | corridor_conflicts | Avg. time in system (s) | Messages per agent per minute |
+| variant | Ambulance response time (s) | Ambulance delay vs. free flow (s) | Extra delay of other traffic per ambulance (veh-s) | Refused corridor requests | Corridor conflicts | Avg. time in system (s) | Messages per agent per minute |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | fixed/none | 81.7 ± 6.0 | 22.9 ± 2.7 | 73.5 ± 165.3 | 0.00 ± 0.00 | 0.00 ± 0.00 | 137.5 ± 0.4 | 12.9 ± 0.1 |
 | fixed/preemption | 64.9 ± 4.7 | 6.19 ± 1.20 | 4956 ± 1141 | 0.00 ± 0.00 | 0.00 ± 0.00 | 141.0 ± 0.8 | 13.1 ± 0.1 |
@@ -22,14 +22,14 @@ Tests against **negotiation_coord/corridor**: Mann-Whitney U, two-sided, Holm-co
 | Ambulance response time (s) | 1.41e-06 | 0.00165 | 0.922 | 1 | 0.00165 | 1 |
 | Ambulance delay vs. free flow (s) | 5.79e-08 | 0.000913 | 0.162 | 0.734 | 0.000913 | 0.324 |
 | Extra delay of other traffic per ambulance (veh-s) | 7.23e-08 | 0.135 | 0.00132 | 0.000913 | 0.135 | 0.473 |
-| ev_rejections | 2.83e-11 | 7.97e-05 | 7.97e-05 | 0.168 | 7.97e-05 | 7.97e-05 |
-| corridor_conflicts | 2.83e-11 | 7.97e-05 | 7.97e-05 | 0.168 | 7.97e-05 | 7.97e-05 |
+| Refused corridor requests | 2.83e-11 | 7.97e-05 | 7.97e-05 | 0.168 | 7.97e-05 | 7.97e-05 |
+| Corridor conflicts | 2.83e-11 | 7.97e-05 | 7.97e-05 | 0.168 | 7.97e-05 | 7.97e-05 |
 | Avg. time in system (s) | 1.56e-09 | 0.000913 | 0.000913 | 0.000913 | 0.324 | 0.734 |
 | Messages per agent per minute | 1.8e-09 | 0.000913 | 0.000913 | 0.000913 | 0.208 | 0.208 |
 
 ## craiova_center
 
-| variant | Ambulance response time (s) | Ambulance delay vs. free flow (s) | Extra delay of other traffic per ambulance (veh-s) | ev_rejections | corridor_conflicts | Avg. time in system (s) | Messages per agent per minute |
+| variant | Ambulance response time (s) | Ambulance delay vs. free flow (s) | Extra delay of other traffic per ambulance (veh-s) | Refused corridor requests | Corridor conflicts | Avg. time in system (s) | Messages per agent per minute |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | fixed/none | 122.3 ± 16.5 | 23.2 ± 5.5 | 3.09 ± 303.44 | 0.00 ± 0.00 | 0.00 ± 0.00 | 327.4 ± 10.4 | 6.79 ± 0.18 |
 | fixed/preemption | 112.9 ± 14.2 | 13.6 ± 3.0 | -3677 ± 3964 | 0.00 ± 0.00 | 0.00 ± 0.00 | 324.7 ± 10.9 | 6.87 ± 0.19 |
@@ -45,7 +45,7 @@ Tests against **negotiation_coord/corridor**: Mann-Whitney U, two-sided, Holm-co
 | Ambulance response time (s) | 0.247 | 0.32 | 0.849 | 0.849 | 0.849 | 0.849 |
 | Ambulance delay vs. free flow (s) | 1.87e-06 | 0.00165 | 0.0219 | 0.028 | 0.00526 | 0.345 |
 | Extra delay of other traffic per ambulance (veh-s) | 0.00145 | 1 | 0.103 | 0.0229 | 1 | 1 |
-| ev_rejections | nan | 1 | 1 | 1 | 1 | 1 |
-| corridor_conflicts | nan | 1 | 1 | 1 | 1 | 1 |
+| Refused corridor requests | 1 | 1 | 1 | 1 | 1 | 1 |
+| Corridor conflicts | 1 | 1 | 1 | 1 | 1 | 1 |
 | Avg. time in system (s) | 1.66e-08 | 0.000913 | 0.000913 | 0.000913 | 1 | 1 |
 | Messages per agent per minute | 0.735 | 1 | 1 | 1 | 0.116 | 0.116 |

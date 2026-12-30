@@ -4,6 +4,7 @@
     python -m trafficmas compare scenarios/grid_heavy.yaml --seeds 3
     python -m trafficmas experiment experiments/main.yaml
     python -m trafficmas analyze results/main
+    python -m trafficmas dashboard results/main
     python -m trafficmas list
 """
 from __future__ import annotations
@@ -29,7 +30,9 @@ def parse_assignments(items: list[str] | None) -> dict:
     """key=value pairs; dotted keys build nested dicts (bus.latency=0.5)."""
     out: dict = {}
     for item in items or []:
-        key, _, value = item.partition("=")
+        key, sep, value = item.partition("=")
+        if not sep:   # "-p credits" would otherwise set it to None, which switches it off
+            raise SystemExit(f"expected key=value, got {item!r}")
         node = out
         parts = key.split(".")
         for p in parts[:-1]:
@@ -50,7 +53,8 @@ def cmd_run(args) -> None:
     else:
         summary = sim.run()
     if args.json:
-        print(json.dumps(summary, indent=2))
+        # NaN (the ambulance metrics of a run without ambulances) does not exist in JSON
+        print(json.dumps({k: None if v != v else v for k, v in summary.items()}, indent=2))
         return
     print(f"{sim.name} | controller={sim.controller_name} | seed={sim.seed} | "
           f"simulated {summary['sim_time'] / 60:.0f} min in {summary['wall_time']:.1f} s")
@@ -86,6 +90,11 @@ def cmd_experiment(args) -> None:
 def cmd_analyze(args) -> None:
     from trafficmas.experiments import analyze
     analyze(args.results, docs_dir=args.docs)
+
+
+def cmd_dashboard(args) -> None:
+    from trafficmas.experiments import dashboard
+    dashboard(args.results, docs_dir=args.docs)
 
 
 def cmd_list(_args) -> None:
@@ -133,6 +142,11 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("results")
     a.add_argument("--docs")
     a.set_defaults(func=cmd_analyze)
+
+    d = sub.add_parser("dashboard", help="one figure comparing every variant on every metric, from finished runs")
+    d.add_argument("results")
+    d.add_argument("--docs", help="write <name>_dashboard.png to this folder instead of the results folder")
+    d.set_defaults(func=cmd_dashboard)
 
     lst = sub.add_parser("list", help="list controllers, scenarios and experiments")
     lst.set_defaults(func=cmd_list)

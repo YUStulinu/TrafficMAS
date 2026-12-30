@@ -52,8 +52,11 @@ class MetricsCollector:
 
     def vehicle_done(self, v: Vehicle, now: float) -> None:
         self.active.pop(v.id, None)
+        free_flow = v.free_flow
+        if v.is_emergency:   # its own estimate already includes the traffic it met when it left
+            free_flow = sum(link.free_time for link in v.route) / v.speed_factor
         rec = {"travel_time": now - v.depart, "wait_time": v.wait, "stops": v.stops,
-               "delay": now - v.depart - v.free_flow, "reroutes": v.reroutes}
+               "delay": now - v.depart - free_flow, "reroutes": v.reroutes}
         self.co2_g += co2_grams(v.distance, v.wait, v.stops)
         if v.is_emergency:
             rec["rejections"] = v.rejections
