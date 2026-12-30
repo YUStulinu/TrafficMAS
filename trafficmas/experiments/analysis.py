@@ -29,13 +29,17 @@ METRICS = {
     "ev_rejections": "Refused corridor requests",
     "corridor_conflicts": "Corridor conflicts",
     "avg_reroutes": "Route changes per trip",
+    "green_arrivals": "Arrivals on green (share)",
+    "platoon_ratio": "Platoon ratio (1 = random arrivals)",
+    "wave_share": "Vehicles in a green wave (share)",
     "selfish_node_wait": "Waiting time at the selfish junction (s)",
     "others_wait": "Waiting time at the other junctions (s)",
     "selfish_bid_share": "Share of won bids taken by the selfish junction",
 }
 DEFAULT_METRICS = ["avg_time_in_system", "avg_wait_time", "avg_queue", "spillback_link_s", "jain_fairness",
                    "messages_per_agent_min"]
-HIGHER_IS_BETTER = {"throughput_vph", "completion_rate", "jain_fairness"}
+HIGHER_IS_BETTER = {"throughput_vph", "completion_rate", "jain_fairness", "green_arrivals", "platoon_ratio",
+                    "wave_share"}
 NO_DIRECTION = {"avg_reroutes"}   # neither more nor less of it is better
 ALPHA = 0.01                      # what the README and the dashboard call significant
 

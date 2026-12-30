@@ -13,6 +13,7 @@ optional controller parameters and scenario overrides:
       - {label: latency_1s, controller: negotiation_coord, overrides: {bus: {latency: 1.0}}}
 
 `controllers: [fixed, actuated]` is a shorthand for variants labelled by controller.
+`green_waves: true` adds the metrics of `trafficmas.metrics.waves` to every run.
 Every run is reproducible from (scenario, variant, seed); results go to
 results/<name>/runs.csv, one row per run.
 """
@@ -27,6 +28,7 @@ from pathlib import Path
 import yaml
 
 from trafficmas.config import ROOT, load_scenario, load_yaml
+from trafficmas.metrics.waves import GreenWaveProbe
 from trafficmas.sim.engine import Simulation
 
 
@@ -41,7 +43,7 @@ def expand(cfg: dict) -> list[dict]:
             for seed in seeds:
                 jobs.append({"scenario": scen, "label": v["label"], "controller": v["controller"],
                              "params": v.get("params") or {}, "overrides": v.get("overrides") or {},
-                             "seed": seed})
+                             "seed": seed, "green_waves": bool(cfg.get("green_waves"))})
     return jobs
 
 
@@ -49,7 +51,10 @@ def run_job(job: dict) -> dict:
     scenario = load_scenario(job["scenario"])
     sim = Simulation(scenario, job["controller"], seed=job["seed"], controller_params=job["params"],
                      overrides=job["overrides"], base_dir=ROOT)
+    probe = GreenWaveProbe(sim) if job["green_waves"] else None
     row = sim.run()
+    if probe:
+        row.update(probe.summary())
     row["label"] = job["label"]
     row["scenario_file"] = job["scenario"]
     return row

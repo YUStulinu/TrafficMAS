@@ -9,6 +9,7 @@ import yaml
 from scipy import stats
 
 from trafficmas.cli import main, parse_assignments
+from trafficmas.config import ROOT
 from trafficmas.experiments import analysis, runner
 from trafficmas.experiments.analysis import (
     Results,
@@ -23,6 +24,7 @@ from trafficmas.experiments.analysis import (
     mean_ci,
 )
 from trafficmas.metrics.collector import co2_grams, jain_index
+from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
 from trafficmas.sim.engine import Simulation
 from trafficmas.viz.live import OCC_STOPS, LiveView, occupancy_colour
 from trafficmas.viz.plots import grouped_bars
@@ -95,6 +97,73 @@ def test_spillback_is_the_time_links_are_full(filled, counts):
     s = sim.run()
     assert len(sim.metrics.samples) >= 6   # one every 10 s
     assert s["spillback_link_s"] == (10 * len(sim.metrics.samples) if counts else 0)
+
+
+# ------------------------------------------------------------------ green waves
+def test_probes_do_not_change_the_run():
+    plain, watched = (Simulation(scenario(rate=3000, duration=300), "negotiation", seed=4) for _ in range(2))
+    probe = GreenWaveProbe(watched)
+    CorridorTrace(watched, watched.router.route_from_origin("W0", "E0", 0.0)[0])
+    a, b = plain.run(), watched.run()
+    a.pop("wall_time"), b.pop("wall_time")
+    assert json.dumps(a) == json.dumps(b)
+    assert probe.arrivals > 50
+
+
+def test_lights_that_ignore_the_traffic_have_a_platoon_ratio_near_one():
+    ratios = []
+    for seed in (1, 2, 3):
+        sim = Simulation(scenario(rate=2500, duration=1800), "fixed", seed=seed)
+        probe = GreenWaveProbe(sim)
+        sim.run()
+        ratios.append(probe.summary()["platoon_ratio"])
+    assert sum(ratios) / 3 == pytest.approx(1.0, abs=0.12)
+
+
+@pytest.mark.parametrize("always_green, share", [(True, 1.0), (False, 0.0)])
+def test_green_wave_on_an_empty_arterial(always_green, share):
+    """One car along three junctions: a wave if every light stays green for it, none if every light is red."""
+    net = {"type": "grid", "rows": 1, "cols": 3, "block": 200}
+    sim = Simulation(scenario(rate=0.001, duration=200, network=net), "fixed", seed=1,
+                     controller_params={"green": 1e9})
+    probe = GreenWaveProbe(sim)
+    route = sim.router.route_from_origin("W0", "E0", 0.0)[0]
+    trace = CorridorTrace(sim, route)
+    for link, nxt in zip(route, route[1:], strict=False):
+        p = sim.agents[link.v].node.phase_of[link.id, nxt.id]
+        sim.agents[link.v].phase = p if always_green else 1 - p
+    sim.spawn_vehicle("car", "W0", "E0", "normal")
+    sim.run()
+    s = probe.summary()
+    if always_green:
+        assert s["green_arrivals"] == s["wave_share"] == share
+        assert s["platoon_ratio"] == pytest.approx(1.0)   # always green: no better than chance
+        assert len(trace.legs["car"]) == len(route) and all(trace.green)
+    else:   # it never gets past the first light
+        assert math.isnan(s["wave_share"]) and math.isnan(s["green_arrivals"])
+        assert trace.legs["car"][0][2] is None and not any(trace.green)
+
+
+def test_waves_command_writes_the_figure(monkeypatch, tmp_path):
+    f = tmp_path / "s.yaml"
+    f.write_text(yaml.safe_dump(scenario(rate=2000, duration=200, drain=100)), encoding="utf-8")
+    out = tmp_path / "w.png"
+    args = ["waves", str(f), "--controllers", "fixed", "--dest", "E1", "--start-at", "60", "--minutes", "2"]
+    main([*args, "--out", str(out)])
+    assert plt.imread(out).size
+    with pytest.raises(SystemExit, match="unknown node"):
+        main([*args, "--origin", "nowhere", "--out", str(out)])
+
+
+def test_without_traffic_info_nobody_leaves_the_usual_route():
+    cfg = yaml.safe_load((ROOT / "experiments" / "ablation.yaml").read_text(encoding="utf-8"))
+    variant = next(v for v in cfg["variants"] if v["label"] == "no_traffic_info")
+    net = {"type": "grid", "rows": 4, "cols": 4, "block": 200}
+    sims = [Simulation(scenario(rate=16000, duration=400, network=net), "negotiation_coord", seed=1, overrides=o)
+            for o in (variant["overrides"], None)]
+    without, full = (sim.run() for sim in sims)
+    assert without["avg_reroutes"] == 0 < full["avg_reroutes"]
+    assert "msg_congestion" not in without and "msg_intention" not in without
 
 
 # ------------------------------------------------------------------ statistics

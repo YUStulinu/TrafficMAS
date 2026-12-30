@@ -10,7 +10,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch, Rectangle  # noqa: E402
+
+from trafficmas.metrics.waves import STOP  # noqa: E402
 
 # Categorical palette in a fixed order: a variant keeps its colour in every figure.
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
@@ -96,6 +99,57 @@ def time_series(series: dict[str, tuple[list[float], list[float]]], ylabel: str,
         ax.set_title(title, color=TEXT, fontsize=11, loc="left")
     ax.legend(frameon=False, fontsize=8, labelcolor=TEXT_2)
     fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def time_space(panels: dict[str, tuple[dict, list]], positions: list[float], names: list[str],
+               window: tuple[float, float], title: str, out: Path, xlabel: str = "simulation time (min)",
+               ylabel: str = "distance (m)",
+               keys: tuple[str, str, str] = ("crosses 2 or more of these junctions in a row without a stop",
+                                             "other vehicles", "red light")) -> None:
+    """Time-space diagram, one panel per controller: a slope is a moving vehicle, a flat line a waiting one.
+
+    A panel is the (legs, green) of a `CorridorTrace`. `positions` are the distances of the ends of
+    its links from the start, `names` the junctions at the ends of all links but the last.
+    """
+    t0, t1 = window
+    n = len(panels)
+    fig, axes = plt.subplots(n, 1, figsize=(8.0, 2.7 * n + 0.7), dpi=150, sharex=True, squeeze=False)
+    fig.patch.set_facecolor(SURFACE)
+    for (label, (legs, green)), ax in zip(panels.items(), axes[:, 0], strict=True):
+        _style(ax)
+        ax.yaxis.grid(False)
+        for trip in legs.values():
+            pts, row, best = [], 0, 0
+            for i, (entered, reached, left) in sorted(trip.items()):
+                start = positions[i - 1] if i else 0.0
+                pts += [(entered, start), (reached, positions[i]), (reached if left is None else left, positions[i])]
+                if i < len(names) and left is not None:
+                    row = row + 1 if left - reached < STOP else 0
+                    best = max(best, row)
+            if pts[-1][0] >= t0 and pts[0][0] <= t1:
+                wave = best >= 2
+                ax.plot([t / 60 for t, _ in pts], [y for _, y in pts], color=SERIES[0] if wave else "#b3b1aa",
+                        linewidth=1.3 if wave else 0.6, zorder=3 if wave else 2)
+        for y, intervals in zip(positions, green, strict=False):   # red is what lies between the greens
+            ends = [t0, *(t for interval in intervals for t in interval), t1]
+            for a, b in zip(ends[::2], ends[1::2], strict=True):
+                if a < b and b > t0 and a < t1:
+                    ax.plot([max(a, t0) / 60, min(b, t1) / 60], [y, y], color=SERIES[7], linewidth=3,
+                            solid_capstyle="butt", zorder=4)
+        ax.set_xlim(t0 / 60, t1 / 60)
+        ax.set_ylim(0, positions[-1])
+        ax.set_yticks(positions[:-1], names)
+        ax.set_title(label, color=TEXT, fontsize=9.5, loc="left")
+        ax.set_ylabel(ylabel, color=TEXT_2, fontsize=9)
+    axes[-1, 0].set_xlabel(xlabel, color=TEXT_2, fontsize=9)
+    fig.suptitle(title, color=TEXT, fontsize=11, x=0.01, ha="left")
+    styles = [(SERIES[0], 1.3), ("#b3b1aa", 0.8), (SERIES[7], 3)]
+    fig.legend(handles=[Line2D([], [], color=c, linewidth=w, label=k) for (c, w), k in zip(styles, keys, strict=True)],
+               frameon=False, fontsize=8, ncol=3, loc="lower center", labelcolor=TEXT_2)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.98))
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, facecolor=SURFACE)
     plt.close(fig)

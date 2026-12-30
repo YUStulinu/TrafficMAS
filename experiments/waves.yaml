@@ -1,0 +1,24 @@
+name: waves
+description: >
+  Do green waves appear from local negotiation alone, without the zone coordinator? A platoon ratio
+  of 1 is what lights that ignore the traffic would give. The last variants switch off what lets a
+  junction look ahead: the platoon messages, the anticipation, and both plus the vehicles about to arrive.
+seeds: 10
+reference: negotiation
+green_waves: true
+scenarios:
+  - scenarios/grid_light.yaml
+  - scenarios/grid_rush_hour.yaml
+  - scenarios/grid_heavy.yaml
+  - scenarios/craiova_center.yaml
+variants:
+  - {label: fixed, controller: fixed}
+  - {label: actuated, controller: actuated}
+  - {label: max_pressure, controller: max_pressure}
+  - {label: negotiation, controller: negotiation}
+  - {label: no_platoons, controller: negotiation, params: {use_platoons: false}}
+  - {label: no_anticipation, controller: negotiation, params: {anticipate: false}}
+  - {label: queues_only, controller: negotiation, params: {use_platoons: false, anticipate: false, arrival_weight: 0.0}}
+metrics: [green_arrivals, platoon_ratio, wave_share, avg_time_in_system]
+figures:
+  - {metric: platoon_ratio, file: waves_platoon_ratio.png, title: Platoon ratio - 1 is arrivals at random (higher is better)}

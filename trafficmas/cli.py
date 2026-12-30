@@ -5,6 +5,7 @@
     python -m trafficmas experiment experiments/main.yaml
     python -m trafficmas analyze results/main
     python -m trafficmas dashboard results/main
+    python -m trafficmas waves scenarios/grid_light.yaml --out docs/green_waves.png
     python -m trafficmas list
 """
 from __future__ import annotations
@@ -97,6 +98,35 @@ def cmd_dashboard(args) -> None:
     dashboard(args.results, docs_dir=args.docs)
 
 
+def cmd_waves(args) -> None:
+    from pathlib import Path
+
+    from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
+    from trafficmas.viz.plots import time_space
+    scenario = load_scenario(args.scenario)
+    panels = {}
+    for c in args.controllers:
+        sim = Simulation(scenario, c, seed=args.seed, base_dir=ROOT)
+        for node in (args.origin, args.dest):
+            if node not in sim.net.nodes:
+                raise SystemExit(f"unknown node {node!r}")
+        found = sim.router.route_from_origin(args.origin, args.dest, 0.0)
+        if found is None:
+            raise SystemExit(f"no route from {args.origin} to {args.dest}")
+        links = found[0]
+        trace, probe = CorridorTrace(sim, links), GreenWaveProbe(sim)
+        sim.run()
+        s = probe.summary()
+        panels[f"{c}: platoon ratio {s['platoon_ratio']:.2f}, {s['wave_share']:.0%} of the vehicles in a green wave "
+               "(whole network)"] = (trace.legs, trace.green)
+    positions = [sum(link.length for link in links[:i + 1]) for i in range(len(links))]
+    start = args.start_at
+    time_space(panels, positions, [link.v for link in links[:-1]], (start, start + 60 * args.minutes),
+               f"{scenario['name']}: {args.origin} to {args.dest} (seed {args.seed})", Path(args.out),
+               ylabel="junction")
+    print(f"wrote {args.out}")
+
+
 def cmd_list(_args) -> None:
     print("controllers:", ", ".join(CONTROLLERS))
     print("scenarios:")
@@ -147,6 +177,17 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("results")
     d.add_argument("--docs", help="write <name>_dashboard.png to this folder instead of the results folder")
     d.set_defaults(func=cmd_dashboard)
+
+    w = sub.add_parser("waves", help="time-space diagram of the vehicles and lights along one route")
+    w.add_argument("scenario")
+    w.add_argument("--controllers", nargs="+", default=["fixed", "actuated", "negotiation"], choices=list(CONTROLLERS))
+    w.add_argument("--origin", default="W1")
+    w.add_argument("--dest", default="E1")
+    w.add_argument("--seed", type=int, default=1)
+    w.add_argument("--start-at", type=float, default=1500.0)
+    w.add_argument("--minutes", type=float, default=6.0)
+    w.add_argument("--out", default="docs/green_waves.png")
+    w.set_defaults(func=cmd_waves)
 
     lst = sub.add_parser("list", help="list controllers, scenarios and experiments")
     lst.set_defaults(func=cmd_list)
