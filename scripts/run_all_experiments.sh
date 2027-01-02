@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the experiments of README sections 1-6 and writes the figures to docs/.
-# plus the green waves. About 1200 simulations; 10-15 minutes on 16 cores. Section 7 (upgrade, upgrade_tight) is run separately.
+# Runs the experiments of README sections 1-6 and the green waves, and writes the figures to docs/.
+# About 1200 simulations; 10-15 minutes on 16 cores. Section 7 (upgrade, upgrade_tight) is run separately.
 set -e
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-.venv/Scripts/python}

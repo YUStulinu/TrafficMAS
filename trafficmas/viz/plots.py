@@ -86,6 +86,45 @@ def grouped_bars(groups: list[str], data: dict[str, list[tuple[float, float]]], 
     plt.close(fig)
 
 
+def seed_pairs(panels: dict[str, tuple[dict, dict]], names: tuple[str, str], ylabel: str, title: str, out: Path,
+               keys: tuple[str, str, str] = ("one seed, lower on the right", "one seed, higher on the right", "mean"),
+               verdict: str = "lower in {lower} of {n} seeds") -> None:
+    """Two variants, one panel per scenario, one line per seed from its value in the first to that in the second.
+
+    A panel is a pair of seed -> value dicts. The lines show what two bars with overlapping whiskers
+    hide: whether the second variant wins in every seed, or only on average.
+    """
+    styles = [(SERIES[0], 1.2, 4), (SERIES[1], 1.2, 4), (TEXT, 2.6, 7)]
+    fig, axes = plt.subplots(1, len(panels), figsize=(max(6.5, 3.3 * len(panels)), 4.0), dpi=150, squeeze=False)
+    fig.patch.set_facecolor(SURFACE)
+    for (scenario, (first, second)), ax in zip(panels.items(), axes[0], strict=True):
+        _style(ax)
+        pairs = [(first[seed], second[seed]) for seed in first if seed in second]
+        lower = sum(b < a for a, b in pairs)
+        for a, b in pairs:
+            color, width, size = styles[b >= a]
+            ax.plot([0, 1], [a, b], color=color, linewidth=width, marker="o", markersize=size, alpha=0.75)
+        if pairs:
+            color, width, size = styles[2]
+            ax.plot([0, 1], [sum(side) / len(pairs) for side in zip(*pairs, strict=True)], color=color, linewidth=width,
+                    marker="o", markersize=size, zorder=4)
+        ax.set_xlim(-0.3, 1.3)
+        ax.set_ylim(min(0, ax.get_ylim()[0]), ax.get_ylim()[1])
+        ax.set_xticks([0, 1], [name.replace("/", "/\n") for name in names], color=TEXT)
+        ax.set_title(f"{scenario}: {verdict.format(lower=lower, n=len(pairs))}", color=TEXT, fontsize=9.5, loc="left")
+    axes[0][0].set_ylabel(ylabel, color=TEXT_2, fontsize=9)
+    if title:
+        fig.suptitle(title, color=TEXT, fontsize=11, x=0.01, ha="left")
+    used = {color for ax in axes[0] for color in (line.get_color() for line in ax.lines)}
+    fig.legend(handles=[Line2D([], [], color=c, linewidth=w, marker="o", markersize=m, label=key)
+                        for (c, w, m), key in zip(styles, keys, strict=True) if c in used],
+               frameon=False, fontsize=8, ncol=3, loc="lower center", labelcolor=TEXT_2)
+    fig.tight_layout(rect=(0, 0.06, 1, 0.97))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, facecolor=SURFACE)
+    plt.close(fig)
+
+
 def time_series(series: dict[str, tuple[list[float], list[float]]], ylabel: str, title: str, out: Path,
                 xlabel: str = "simulation time (min)") -> None:
     fig, ax = plt.subplots(figsize=(7.0, 3.6), dpi=150)

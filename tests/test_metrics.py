@@ -8,7 +8,7 @@ import pytest
 import yaml
 from scipy import stats
 
-from trafficmas.cli import main, parse_assignments
+from trafficmas.cli import main, parse_assignments, yaml_file
 from trafficmas.config import ROOT
 from trafficmas.experiments import analysis, runner
 from trafficmas.experiments.analysis import (
@@ -22,12 +22,13 @@ from trafficmas.experiments.analysis import (
     load_runs,
     mann_whitney,
     mean_ci,
+    paired_difference,
 )
 from trafficmas.metrics.collector import co2_grams, jain_index
 from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
 from trafficmas.sim.engine import Simulation
 from trafficmas.viz.live import OCC_STOPS, LiveView, occupancy_colour
-from trafficmas.viz.plots import grouped_bars
+from trafficmas.viz.plots import grouped_bars, seed_pairs
 
 from .conftest import scenario
 
@@ -171,7 +172,9 @@ def test_mean_ci_is_the_student_interval():
     xs = [4.0, 7.0, 6.0, 9.0]
     m, half = mean_ci([*xs, NAN])   # a run without a value is ignored
     assert (m - half, m + half) == pytest.approx(stats.t.interval(0.95, 3, loc=6.5, scale=stats.sem(xs)))
-    assert mean_ci([3.0]) == (3.0, 0.0)
+    m, half = mean_ci([3.0])   # "3.00 ± 0.00" would claim that one run is certain
+    assert m == 3.0 and math.isnan(half)
+    assert analysis.fmt(m, half) == "3.00"
     assert all(math.isnan(x) for x in mean_ci([]))
 
 
@@ -191,6 +194,48 @@ def test_equal_samples_do_not_differ_and_missing_ones_are_not_tested():
     assert mann_whitney(zeros, [1.0] * 10) < 0.001
     assert math.isnan(mann_whitney(zeros, []))
     assert math.isnan(kruskal_wallis([zeros, []]))
+
+
+def test_pairing_the_seeds_finds_what_the_spread_between_them_hides():
+    """Like the ambulances in Craiova: the seeds differ by far more than the two variants do."""
+    corridor = {seed: 10.0 * seed for seed in range(1, 11)}
+    none = {seed: x + (4.0 if seed % 2 else 6.0) for seed, x in corridor.items()}
+    assert mann_whitney(list(none.values()), list(corridor.values())) > 0.5
+    d = paired_difference(none, corridor)
+    assert d.p == pytest.approx(stats.ttest_rel(list(none.values()), list(corridor.values())).pvalue)
+    assert d.p < 0.001 and d[:1] + d[2:4] == (5.0, 10, 0)
+    assert 0 < d.mean - d.ci
+    assert paired_difference(corridor, none).mean == -5.0
+
+
+def test_paired_difference_uses_only_the_seeds_both_variants_have():
+    d = paired_difference({1: 5.0, 2: 7.0, 9: 1e6}, {2: 4.0, 1: 4.0, 3: -1e6})
+    assert (d.mean, d.higher, d.lower) == (2.0, 2, 0)
+    assert paired_difference({1: 3.0, 2: 4.0}, {1: 3.0, 2: 4.0}).p == 1.0   # identical runs
+    single, none = paired_difference({1: 3.0}, {1: 2.0}), paired_difference({1: 3.0}, {2: 2.0})
+    assert single.mean == 1.0 and math.isnan(single.p) and math.isnan(none.mean)
+
+
+def test_differences_are_corrected_for_the_number_of_variants(tmp_path):
+    ref = [float(i) for i in range(10)]
+    better = [x - 1 - 0.1 * (i % 3) for i, x in enumerate(ref)]
+    runs = {"full": {"avg_queue": ref}, "a": {"avg_queue": better}, "b": {"avg_queue": ref}, "c": {"avg_queue": ref}}
+    found = Results(finished(tmp_path, runs, reference="full")).differences("town", "avg_queue")
+    alone = paired_difference(dict(enumerate(better)), dict(enumerate(ref))).p
+    assert list(found) == ["a", "b", "c"]
+    assert found["a"].p == pytest.approx(3 * alone)
+    assert found["b"].p == 1.0
+
+
+def test_difference_text_keeps_two_digits_of_the_interval():
+    def text(*values):
+        return analysis.fmt_difference(analysis.Difference(*values))
+    assert text(9.337, 3.262, 10, 0, 0.0006) == "+9.3 ± 3.3 (10↑ 0↓)*"
+    assert text(-0.000924, 0.00048, 1, 9, 0.2) == "-0.00092 ± 0.00048 (1↑ 9↓)"
+    assert text(-121.4, 19.2, 0, 10, 0.001) == "-121 ± 19 (0↑ 10↓)*"
+    assert text(0.0, 0.0, 0, 0, 1.0) == "identical"
+    assert text(1.5, NAN, 1, 0, NAN) == "+1.50 (1↑ 0↓)"
+    assert text(NAN, NAN, 0, 0, NAN) == "-"
 
 
 def test_gap_to_best():
@@ -248,6 +293,19 @@ def test_summary_table(tmp_path):
     assert "| no_commitment | 46004 ± 2 | - |" in lines
     # nothing was measured, so nothing was tested: not "p = 1", which reads as "no difference"
     assert "| Ambulance delay vs. free flow (s) | - | - | - |" in lines
+    assert "| Spillback (link-seconds) | identical | +46004.5 ± 2.2 (10↑ 0↓)* |" in lines
+    assert "| Ambulance delay vs. free flow (s) | - | - |" in lines
+
+
+def test_one_seed_gives_values_without_intervals_or_tests(tmp_path):
+    runs = {lab: {"avg_queue": [x]} for lab, x in (("full", 2.0), ("no_bids", 3.0))}
+    figures = [{"metric": "avg_queue", "file": "bars.png"},
+               {"metric": "avg_queue", "file": "pairs.png", "pair": ["full", "no_bids"]}]
+    summary = analyze(finished(tmp_path, runs, reference="full", figures=figures))
+    lines = summary.read_text(encoding="utf-8").splitlines()
+    assert "| no_bids | 3.00 |" in lines
+    assert "| Avg. queue per approach (veh) | +1.00 (1↑ 0↓) |" in lines
+    assert (tmp_path / "bars.png").stat().st_size and (tmp_path / "pairs.png").stat().st_size
 
 
 def test_runs_of_the_paired_baseline_are_not_a_variant(tmp_path):
@@ -273,6 +331,21 @@ def test_bars_below_zero_are_visible(open_figure, tmp_path):
     for g, ax in enumerate(open_figure().axes):
         low, high = ax.get_ylim()
         assert all(low < m - ci and m + ci < high for m, ci in (series[g] for series in data.values()))
+
+
+def test_seed_pairs_draw_one_line_per_common_seed(open_figure, tmp_path):
+    first, second = {1: 30.0, 2: 40.0, 3: 20.0, 4: 99.0}, {1: 20.0, 2: 45.0, 3: 10.0}
+    seed_pairs({"grid": (first, second), "craiova": ({}, {})}, ("negotiation_coord/none", "negotiation_coord/corridor"),
+               "delay", "", tmp_path / "f.png")
+    ax, empty = open_figure().axes
+    left, right = (label.get_window_extent() for label in ax.get_xticklabels())
+    assert left.x1 < right.x0   # the names do not run into each other
+    *seeds, mean = [tuple(line.get_ydata()) for line in ax.lines]
+    assert seeds == [(30.0, 20.0), (40.0, 45.0), (20.0, 10.0)] and mean == (30.0, 25.0)
+    assert ax.get_title(loc="left") == "grid: lower in 2 of 3 seeds"
+    assert ax.lines[0].get_color() == ax.lines[2].get_color() != ax.lines[1].get_color()
+    assert ax.get_ylim()[0] == 0 and not empty.lines
+    assert len(open_figure().legends[0].get_texts()) == 3
 
 
 def test_missing_values_are_left_out_and_axes_start_at_zero(open_figure, tmp_path):
@@ -343,7 +416,72 @@ def test_a_saved_run_can_be_repeated_from_its_scenario_variant_and_seed(monkeypa
     assert {k: rows[-1][k] for k in numbers} == numbers
 
 
+def test_a_trial_with_fewer_seeds_leaves_the_saved_results_alone(monkeypatch, tmp_path):
+    """`--seeds 2` used to replace the ten seeds the report is based on."""
+    saved = tmp_path / "results" / "tiny"
+    saved.mkdir(parents=True)
+    (saved / "runs.csv").write_text("the saved runs", encoding="utf-8")
+    town = tmp_path / "town.yaml"
+    town.write_text(yaml.safe_dump(scenario(rate=600, duration=60, drain=120)), encoding="utf-8")
+    cfg = {"name": "tiny", "scenarios": [str(town)], "controllers": ["fixed"], "seeds": 2}
+    (tmp_path / "tiny.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    main(["experiment", str(tmp_path / "tiny.yaml"), "--seeds", "1", "--workers", "1"])
+    trial = tmp_path / "results" / "trials" / "tiny_1_seeds"
+    assert len(load_runs(trial / "runs.csv")) == 1 and (trial / "summary.md").exists()
+    assert (saved / "runs.csv").read_text(encoding="utf-8") == "the saved runs"
+    assert runner.run_experiment(tmp_path / "tiny.yaml", workers=1, seeds=2) == saved   # what the file asks for
+
+
+def test_an_interrupted_experiment_leaves_the_saved_results_alone(monkeypatch, tmp_path):
+    def crash(**kw):
+        raise KeyboardInterrupt
+    saved = tmp_path / "results" / "demo"
+    saved.mkdir(parents=True)
+    finished(saved, RUNS)
+    before = {p.name: p.read_bytes() for p in saved.iterdir()}
+    (tmp_path / "demo.yaml").write_text(yaml.safe_dump({"name": "demo", "scenarios": [], "seeds": 3}), encoding="utf-8")
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "ProcessPoolExecutor", crash)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_experiment(tmp_path / "demo.yaml")
+    assert {p.name: p.read_bytes() for p in saved.iterdir()} == before
+
+
 # ------------------------------------------------------------------ command line
+@pytest.mark.parametrize("args, message", [
+    (["run", "scenarios/nope.yaml"], "no such file: scenarios/nope.yaml"),
+    (["experiment", "experiments/nope.yaml"], "no such file: experiments/nope.yaml"),
+    (["experiment", "experiments/main.yaml", "--seeds", "0"], "from 1 up"),
+    (["analyze", "results/nope"], "no finished experiment in results/nope"),
+    (["dashboard", "results"], "no finished experiment in results"),
+    (["compare", "scenarios/grid_light.yaml", "--controllers", "fixd"], "invalid choice: 'fixd'"),
+])
+def test_a_mistyped_name_gives_one_clear_line(capsys, args, message):
+    with pytest.raises(SystemExit) as stop:
+        main(args)
+    assert stop.value.code == 2
+    assert message in capsys.readouterr().err.splitlines()[-1]
+
+
+def test_files_are_found_from_any_folder(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    assert yaml_file("scenarios/grid_light.yaml") == "scenarios/grid_light.yaml"
+
+
+def test_compare_prints_the_mean_of_every_controller(capsys, tmp_path):
+    town = tmp_path / "town.yaml"
+    cfg = scenario(rate=900, duration=120, drain=300)
+    town.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    main(["compare", str(town), "--seeds", "2", "--controllers", "fixed", "actuated"])
+    _, header, *rows = capsys.readouterr().out.splitlines()
+    assert header.split()[:4] == ["controller", "time", "in", "system"]
+    assert [r.split()[0] for r in rows] == ["fixed", "actuated"]
+    mean = sum(Simulation(cfg, "fixed", seed=s).run()["avg_time_in_system"] for s in (1, 2)) / 2
+    assert rows[0].split()[1] == f"{mean:.2f}"
+    assert rows[0].split()[6] == "-"   # no ambulances
+
+
 def test_assignments_build_nested_overrides():
     assert parse_assignments(["bus.loss=0.3", "bus.latency=1", "credits=false"]) == {
         "bus": {"loss": 0.3, "latency": 1}, "credits": False}

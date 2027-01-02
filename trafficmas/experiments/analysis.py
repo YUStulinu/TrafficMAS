@@ -1,15 +1,16 @@
-"""Statistics and figures for an experiment: means with 95% CIs, non-parametric tests, bar charts, dashboard."""
+"""Statistics and figures for an experiment: means with 95% CIs, tests, seed-by-seed differences, charts, dashboard."""
 from __future__ import annotations
 
 import csv
 import math
 import statistics
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 from scipy import stats
 
-from trafficmas.viz.plots import grouped_bars, scorecard
+from trafficmas.viz.plots import grouped_bars, scorecard, seed_pairs
 
 METRICS = {
     "avg_time_in_system": "Avg. time in system (s)",
@@ -57,12 +58,13 @@ def load_runs(path: Path) -> list[dict]:
 
 
 def mean_ci(xs: list[float]) -> tuple[float, float]:
+    """Mean and half-width of its 95% interval, which is NaN for a single value: one run has no spread."""
     xs = [x for x in xs if isinstance(x, float) and not math.isnan(x)]
     if not xs:
         return float("nan"), float("nan")
     m = statistics.fmean(xs)
     if len(xs) < 2:
-        return m, 0.0
+        return m, float("nan")
     return m, stats.t.ppf(0.975, len(xs) - 1) * statistics.stdev(xs) / math.sqrt(len(xs))
 
 
@@ -83,6 +85,34 @@ def kruskal_wallis(groups: list[list[float]]) -> float:
     if len({x for g in groups for x in g}) == 1:
         return 1.0
     return float(stats.kruskal(*groups).pvalue)
+
+
+class Difference(NamedTuple):
+    """How a variant differs from another one over the seeds both were run with."""
+    mean: float
+    ci: float      # half-width of the 95% interval
+    higher: int    # seeds in which the variant has the larger value
+    lower: int
+    p: float       # paired t-test
+
+
+def paired_difference(a: dict[float, float], b: dict[float, float]) -> Difference:
+    """a - b, seed by seed (seed -> value).
+
+    A seed fixes the traffic and the ambulances, so the two runs of a seed differ only through the
+    variant. Pairing them removes the spread between the seeds, which `mann_whitney` has to treat as noise.
+    The test is the t-test because a rank test has a floor: with 10 seeds the smallest p of Wilcoxon's
+    is 0.002, which after the correction for six variants can no longer get below 0.01.
+    """
+    d = [a[seed] - b[seed] for seed in a if seed in b]
+    mean, ci = mean_ci(d)
+    if len(d) < 2:
+        p = float("nan")
+    elif len(set(d)) == 1:   # no spread: SciPy has no answer for identical runs
+        p = float(d[0] == 0)
+    else:
+        p = float(stats.ttest_1samp(d, 0.0).pvalue)
+    return Difference(mean, ci, sum(x > 0 for x in d), sum(x < 0 for x in d), p)
 
 
 def holm(pvals: list[float]) -> list[float]:
@@ -130,11 +160,22 @@ def fmt(m: float, ci: float | None = None) -> str:
     if math.isnan(m):
         return "-"
     digits = 2 if abs(m) < 10 else 1 if abs(m) < 1000 else 0
-    return f"{m:.{digits}f}" + (f" ± {ci:.{digits}f}" if ci is not None else "")
+    return f"{m:.{digits}f}" + (f" ± {ci:.{digits}f}" if ci is not None and not math.isnan(ci) else "")
 
 
 def fmt_p(p: float) -> str:
     return "-" if math.isnan(p) else f"{p:.3g}"
+
+
+def fmt_difference(d: Difference) -> str:
+    """Mean ± CI with two significant digits of the CI, the seeds with a higher and a lower value, * if significant."""
+    if math.isnan(d.mean):
+        return "-"
+    if not d.higher and not d.lower:
+        return "identical"
+    digits = max(0, 1 - math.floor(math.log10(d.ci))) if d.ci > 0 else 2
+    ci = "" if math.isnan(d.ci) else f" ± {d.ci:.{digits}f}"
+    return f"{d.mean:+.{digits}f}{ci} ({d.higher}↑ {d.lower}↓)" + ("*" if d.p < ALPHA else "")
 
 
 class Results:
@@ -156,10 +197,13 @@ class Results:
         self.metrics = [m for m in self.cfg.get("metrics", DEFAULT_METRICS)
                         if any(isinstance(r.get(m), float) for r in self.rows)]
 
+    def by_seed(self, scenario: str, label: str, metric: str) -> dict[float, float]:
+        """Seed -> value, without the runs that have none."""
+        return {r["seed"]: r[metric] for r in self.rows if r["scenario"] == scenario and r["label"] == label
+                and isinstance(r.get(metric), float) and not math.isnan(r[metric])}
+
     def values(self, scenario: str, label: str, metric: str) -> list[float]:
-        """One value per seed, without the runs that have none."""
-        return [r[metric] for r in self.rows if r["scenario"] == scenario and r["label"] == label
-                and isinstance(r.get(metric), float) and not math.isnan(r[metric])]
+        return list(self.by_seed(scenario, label, metric).values())
 
     def tests(self, scenario: str, metric: str) -> tuple[float, dict[str, float]]:
         """Kruskal-Wallis p across all variants, and the corrected p of each variant against the reference."""
@@ -168,6 +212,14 @@ class Results:
         others = [lab for lab in self.labels if lab != self.ref]
         pairwise = holm([mann_whitney(ref, samples[lab]) for lab in others])
         return kruskal_wallis(list(samples.values())), dict(zip(others, pairwise, strict=True))
+
+    def differences(self, scenario: str, metric: str) -> dict[str, Difference]:
+        """Every variant minus the reference, seed by seed, with corrected p-values."""
+        ref = self.by_seed(scenario, self.ref, metric)
+        found = {lab: paired_difference(self.by_seed(scenario, lab, metric), ref)
+                 for lab in self.labels if lab != self.ref}
+        corrected = holm([d.p for d in found.values()])
+        return {lab: d._replace(p=p) for (lab, d), p in zip(found.items(), corrected, strict=True)}
 
 
 def analyze(result_dir: str | Path, docs_dir: str | Path | None = None) -> Path:
@@ -194,13 +246,27 @@ def analyze(result_dir: str | Path, docs_dir: str | Path | None = None) -> Path:
                 overall, pairwise = res.tests(scen, m)
                 lines.append(f"| {METRICS.get(m, m)} | {fmt_p(overall)} | "
                              + " | ".join(fmt_p(p) for p in pairwise.values()) + " |")
+            lines += ["", f"Differences from **{ref}**, seed by seed: a seed gives every variant the same traffic, so "
+                      "each run is compared with the reference run of its own seed. Mean difference ± 95% confidence "
+                      "interval, then the number of seeds in which the variant is higher (↑) and lower (↓). "
+                      f"* p < {ALPHA} (paired t-test, Holm-corrected per metric).", "",
+                      "| metric | " + " | ".join(lab for lab in labels if lab != ref) + " |",
+                      "|---|" + "---:|" * (len(labels) - 1)]
+            for m in res.metrics:
+                lines.append(f"| {METRICS.get(m, m)} | "
+                             + " | ".join(fmt_difference(d) for d in res.differences(scen, m).values()) + " |")
             lines.append("")
     (res.dir / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
     for fig in cfg.get("figures", []):
         m = fig["metric"]
-        data = {lab: [mean_ci(res.values(s, lab, m)) for s in res.scenarios] for lab in labels}
         out = Path(docs_dir) / fig["file"] if docs_dir else res.dir / fig["file"]
+        if "pair" in fig:   # two variants, one line per seed
+            a, b = fig["pair"]
+            seed_pairs({s: (res.by_seed(s, a, m), res.by_seed(s, b, m)) for s in res.scenarios}, (a, b),
+                       METRICS.get(m, m), fig.get("title", ""), out)
+            continue
+        data = {lab: [mean_ci(res.values(s, lab, m)) for s in res.scenarios] for lab in labels}
         grouped_bars(res.scenarios, data, METRICS.get(m, m), fig.get("title", ""), out,
                      highlight=ref)
     print(f"wrote {res.dir / 'summary.md'}")

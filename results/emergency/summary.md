@@ -27,6 +27,18 @@ Tests against **negotiation_coord/corridor**: Mann-Whitney U, two-sided, Holm-co
 | Avg. time in system (s) | 1.56e-09 | 0.000913 | 0.000913 | 0.000913 | 0.324 | 0.734 |
 | Messages per agent per minute | 1.8e-09 | 0.000913 | 0.000913 | 0.000913 | 0.208 | 0.208 |
 
+Differences from **negotiation_coord/corridor**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | fixed/none | fixed/preemption | fixed/corridor | negotiation_coord/none | negotiation_coord/preemption |
+|---|---:|---:|---:|---:|---:|
+| Ambulance response time (s) | +19.9 ± 2.8 (10↑ 0↓)* | +3.1 ± 1.1 (10↑ 0↓)* | +1.7 ± 1.2 (8↑ 2↓) | +19.9 ± 2.8 (10↑ 0↓)* | +0.99 ± 0.76 (9↑ 1↓) |
+| Ambulance delay vs. free flow (s) | +19.8 ± 2.8 (10↑ 0↓)* | +3.1 ± 1.0 (10↑ 0↓)* | +1.6 ± 1.2 (8↑ 2↓) | +19.9 ± 2.7 (10↑ 0↓)* | +0.99 ± 0.92 (8↑ 2↓) |
+| Extra delay of other traffic per ambulance (veh-s) | -683 ± 569 (3↑ 7↓) | +4200 ± 1250 (9↑ 1↓)* | +4777 ± 1295 (10↑ 0↓)* | -664 ± 599 (2↑ 8↓) | -253 ± 433 (5↑ 5↓) |
+| Refused corridor requests | -1.00 ± 0.00 (0↑ 10↓)* | -1.00 ± 0.00 (0↑ 10↓)* | +5.2 ± 8.5 (2↑ 0↓) | -1.00 ± 0.00 (0↑ 10↓)* | -1.00 ± 0.00 (0↑ 10↓)* |
+| Corridor conflicts | -1.00 ± 0.00 (0↑ 10↓)* | -1.00 ± 0.00 (0↑ 10↓)* | +5.2 ± 8.5 (2↑ 0↓) | -1.00 ± 0.00 (0↑ 10↓)* | -1.00 ± 0.00 (0↑ 10↓)* |
+| Avg. time in system (s) | +17.00 ± 0.41 (10↑ 0↓)* | +20.48 ± 0.67 (10↑ 0↓)* | +20.89 ± 0.92 (10↑ 0↓)* | -0.47 ± 0.43 (2↑ 8↓) | -0.18 ± 0.31 (5↑ 5↓) |
+| Messages per agent per minute | -4.173 ± 0.075 (0↑ 10↓)* | -3.88 ± 0.13 (0↑ 10↓)* | -3.67 ± 0.11 (0↑ 10↓)* | -0.104 ± 0.034 (0↑ 10↓)* | -0.112 ± 0.029 (0↑ 10↓)* |
+
 ## craiova_center
 
 | variant | Ambulance response time (s) | Ambulance delay vs. free flow (s) | Extra delay of other traffic per ambulance (veh-s) | Refused corridor requests | Corridor conflicts | Avg. time in system (s) | Messages per agent per minute |
@@ -49,3 +61,15 @@ Tests against **negotiation_coord/corridor**: Mann-Whitney U, two-sided, Holm-co
 | Corridor conflicts | 1 | 1 | 1 | 1 | 1 | 1 |
 | Avg. time in system (s) | 1.66e-08 | 0.000913 | 0.000913 | 0.000913 | 1 | 1 |
 | Messages per agent per minute | 0.735 | 1 | 1 | 1 | 0.116 | 0.116 |
+
+Differences from **negotiation_coord/corridor**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | fixed/none | fixed/preemption | fixed/corridor | negotiation_coord/none | negotiation_coord/preemption |
+|---|---:|---:|---:|---:|---:|
+| Ambulance response time (s) | +19.5 ± 6.7 (10↑ 0↓)* | +10.1 ± 3.9 (10↑ 0↓)* | +9.3 ± 3.8 (10↑ 0↓)* | +9.3 ± 3.3 (10↑ 0↓)* | -0.57 ± 0.88 (4↑ 6↓) |
+| Ambulance delay vs. free flow (s) | +18.5 ± 6.1 (10↑ 0↓)* | +9.2 ± 3.5 (10↑ 0↓)* | +8.3 ± 3.3 (10↑ 0↓)* | +9.3 ± 3.3 (10↑ 0↓)* | -0.57 ± 0.88 (4↑ 6↓) |
+| Extra delay of other traffic per ambulance (veh-s) | +46 ± 495 (6↑ 4↓) | -3634 ± 3984 (2↑ 8↓) | -6312 ± 6630 (1↑ 9↓) | -87 ± 399 (4↑ 6↓) | +257 ± 442 (7↑ 3↓) |
+| Refused corridor requests | identical | identical | identical | identical | identical |
+| Corridor conflicts | identical | identical | identical | identical | identical |
+| Avg. time in system (s) | +166.7 ± 10.0 (10↑ 0↓)* | +164 ± 10 (10↑ 0↓)* | +162 ± 11 (10↑ 0↓)* | -0.07 ± 0.29 (4↑ 6↓) | +0.19 ± 0.32 (7↑ 3↓) |
+| Messages per agent per minute | -0.05 ± 0.18 (5↑ 5↓) | +0.03 ± 0.19 (6↑ 4↓) | +0.03 ± 0.20 (4↑ 6↓) | -0.0139 ± 0.0074 (0↑ 10↓)* | -0.0137 ± 0.0055 (0↑ 9↓)* |

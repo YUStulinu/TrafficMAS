@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+from pathlib import Path
 
 import yaml
 
@@ -25,6 +26,25 @@ SHOWN = [("completed", "completed", "{:.0f}"), ("unfinished", "unfinished", "{:.
          ("avg_queue", "queue (veh)", "{:.2f}"), ("spillback_link_s", "spillback (link-s)", "{:.0f}"),
          ("jain_fairness", "fairness", "{:.3f}"), ("co2_g_per_trip", "CO2/trip (g)", "{:.0f}"),
          ("ev_response_time", "ambulance (s)", "{:.1f}"), ("messages_per_agent_min", "msgs/agent/min", "{:.1f}")]
+
+
+def yaml_file(path: str) -> str:
+    """A scenario or experiment file, looked up like `load_yaml` does: from here, then from the project folder."""
+    if not (Path(path).is_file() or (ROOT / path).is_file()):
+        raise argparse.ArgumentTypeError(f"no such file: {path} (`python -m trafficmas list` shows what there is)")
+    return path
+
+
+def results_folder(path: str) -> str:
+    if not all((Path(path) / name).is_file() for name in ("experiment.yaml", "runs.csv")):
+        raise argparse.ArgumentTypeError(f"no finished experiment in {path} (expected a folder like results/main)")
+    return path
+
+
+def positive(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"expected a whole number from 1 up, got {text!r}")
+    return int(text)
 
 
 def parse_assignments(items: list[str] | None) -> dict:
@@ -99,8 +119,6 @@ def cmd_dashboard(args) -> None:
 
 
 def cmd_waves(args) -> None:
-    from pathlib import Path
-
     from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
     from trafficmas.viz.plots import time_space
     scenario = load_scenario(args.scenario)
@@ -142,7 +160,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run one simulation")
-    r.add_argument("scenario")
+    r.add_argument("scenario", type=yaml_file)
     r.add_argument("--controller", "-c", default="negotiation_coord", choices=list(CONTROLLERS))
     r.add_argument("--seed", type=int, default=1)
     r.add_argument("--param", "-p", action="append", help="controller parameter, e.g. -p credits=false")
@@ -156,30 +174,31 @@ def main(argv: list[str] | None = None) -> None:
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="all controllers on one scenario, averaged over seeds")
-    c.add_argument("scenario")
-    c.add_argument("--seeds", type=int, default=3)
-    c.add_argument("--controllers", nargs="*")
+    c.add_argument("scenario", type=yaml_file)
+    c.add_argument("--seeds", type=positive, default=3)
+    c.add_argument("--controllers", nargs="+", choices=list(CONTROLLERS))
     c.set_defaults(func=cmd_compare)
 
     e = sub.add_parser("experiment", help="run an experiment file and analyse it")
-    e.add_argument("experiment")
-    e.add_argument("--workers", type=int)
-    e.add_argument("--seeds", type=int, help="override the number of seeds")
+    e.add_argument("experiment", type=yaml_file)
+    e.add_argument("--workers", type=positive)
+    e.add_argument("--seeds", type=positive,
+                   help="a trial with another number of seeds, saved in results/trials/ instead of results/")
     e.add_argument("--docs", help="write the figures to this folder instead of the results folder")
     e.set_defaults(func=cmd_experiment)
 
     a = sub.add_parser("analyze", help="statistics and figures for finished runs")
-    a.add_argument("results")
+    a.add_argument("results", type=results_folder)
     a.add_argument("--docs")
     a.set_defaults(func=cmd_analyze)
 
     d = sub.add_parser("dashboard", help="one figure comparing every variant on every metric, from finished runs")
-    d.add_argument("results")
+    d.add_argument("results", type=results_folder)
     d.add_argument("--docs", help="write <name>_dashboard.png to this folder instead of the results folder")
     d.set_defaults(func=cmd_dashboard)
 
     w = sub.add_parser("waves", help="time-space diagram of the vehicles and lights along one route")
-    w.add_argument("scenario")
+    w.add_argument("scenario", type=yaml_file)
     w.add_argument("--controllers", nargs="+", default=["fixed", "actuated", "negotiation"], choices=list(CONTROLLERS))
     w.add_argument("--origin", default="W1")
     w.add_argument("--dest", default="E1")

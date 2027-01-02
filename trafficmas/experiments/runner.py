@@ -15,7 +15,8 @@ optional controller parameters and scenario overrides:
 `controllers: [fixed, actuated]` is a shorthand for variants labelled by controller.
 `green_waves: true` adds the metrics of `trafficmas.metrics.waves` to every run.
 Every run is reproducible from (scenario, variant, seed); results go to
-results/<name>/runs.csv, one row per run.
+results/<name>/runs.csv, one row per run. A run with another number of seeds than the file asks
+for is a trial: it goes to results/trials/, so that it cannot replace the saved results.
 """
 from __future__ import annotations
 
@@ -62,12 +63,12 @@ def run_job(job: dict) -> dict:
 
 def run_experiment(path: str | Path, workers: int | None = None, seeds: int | None = None) -> Path:
     cfg = load_yaml(path)
-    if seeds is not None:
-        cfg["seeds"] = seeds
-    jobs = expand(cfg)
     out = ROOT / "results" / cfg["name"]
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "experiment.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+    if seeds is not None and seeds != cfg.get("seeds", 10):
+        cfg["seeds"] = seeds
+        out = ROOT / "results" / "trials" / f"{cfg['name']}_{seeds}_seeds"
+        print(f"trial with its own number of seeds: results go to {out}")
+    jobs = expand(cfg)
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     print(f"{cfg['name']}: {len(jobs)} runs on {workers} processes")
     t0 = time.perf_counter()
@@ -82,6 +83,9 @@ def run_experiment(path: str | Path, workers: int | None = None, seeds: int | No
         for k in row:
             if k not in keys:
                 keys.append(k)
+    # written together at the end: an interrupted experiment leaves the earlier results as they were
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "experiment.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     with open(out / "runs.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()

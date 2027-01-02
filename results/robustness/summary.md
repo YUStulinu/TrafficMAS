@@ -26,6 +26,16 @@ Tests against **ideal**: Mann-Whitney U, two-sided, Holm-corrected per metric; K
 | Ambulance response time (s) | - | - | - | - | - | - | - |
 | Messages per agent per minute | 9.92e-05 | 1 | 1 | 1 | 1 | 1 | 0.0011 |
 
+Differences from **ideal**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | latency_1s | latency_3s | loss_10pct | loss_30pct | loss_50pct | max_pressure |
+|---|---:|---:|---:|---:|---:|---:|
+| Avg. time in system (s) | -0.20 ± 0.50 (6↑ 4↓) | -0.01 ± 0.43 (6↑ 4↓) | -0.20 ± 0.38 (5↑ 5↓) | +0.17 ± 0.58 (6↑ 4↓) | +0.80 ± 0.65 (8↑ 2↓) | +11.08 ± 0.78 (10↑ 0↓)* |
+| Avg. waiting time (s) | -0.20 ± 0.49 (6↑ 4↓) | -0.02 ± 0.43 (6↑ 4↓) | -0.20 ± 0.38 (5↑ 5↓) | +0.14 ± 0.57 (6↑ 4↓) | +0.76 ± 0.64 (8↑ 2↓) | +11.01 ± 0.78 (10↑ 0↓)* |
+| Spillback (link-seconds) | identical | identical | +3.0 ± 4.8 (2↑ 0↓) | +2.0 ± 3.0 (2↑ 0↓) | +2.0 ± 4.5 (1↑ 0↓) | +45 ± 45 (6↑ 0↓) |
+| Ambulance response time (s) | - | - | - | - | - | - |
+| Messages per agent per minute | +0.028 ± 0.048 (6↑ 4↓) | +0.084 ± 0.037 (9↑ 1↓)* | +0.002 ± 0.071 (7↑ 3↓) | -0.014 ± 0.049 (4↑ 6↓) | -0.048 ± 0.063 (5↑ 5↓) | -3.81 ± 0.11 (0↑ 10↓)* |
+
 ## craiova_center
 
 | variant | Avg. time in system (s) | Avg. waiting time (s) | Spillback (link-seconds) | Ambulance response time (s) | Messages per agent per minute |
@@ -47,3 +57,13 @@ Tests against **ideal**: Mann-Whitney U, two-sided, Holm-corrected per metric; K
 | Spillback (link-seconds) | 2.38e-05 | 1 | 1 | 1 | 1 | 1 | 0.00079 |
 | Ambulance response time (s) | 0.863 | 1 | 1 | 1 | 1 | 1 | 1 |
 | Messages per agent per minute | 2.77e-05 | 1 | 1 | 1 | 1 | 1 | 0.0011 |
+
+Differences from **ideal**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | latency_1s | latency_3s | loss_10pct | loss_30pct | loss_50pct | max_pressure |
+|---|---:|---:|---:|---:|---:|---:|
+| Avg. time in system (s) | +0.13 ± 0.41 (5↑ 5↓) | +0.20 ± 0.34 (6↑ 4↓) | +0.24 ± 0.31 (8↑ 2↓) | +0.37 ± 0.39 (7↑ 3↓) | +0.73 ± 0.32 (10↑ 0↓)* | +47.2 ± 4.4 (10↑ 0↓)* |
+| Avg. waiting time (s) | +0.12 ± 0.40 (5↑ 5↓) | +0.20 ± 0.34 (6↑ 4↓) | +0.25 ± 0.32 (8↑ 2↓) | +0.40 ± 0.41 (7↑ 3↓) | +0.81 ± 0.31 (10↑ 0↓)* | +46.8 ± 4.4 (10↑ 0↓)* |
+| Spillback (link-seconds) | -1.0 ± 7.9 (2↑ 1↓) | +6 ± 11 (2↑ 0↓) | +14 ± 29 (3↑ 1↓) | +5 ± 12 (2↑ 1↓) | +3.0 ± 7.6 (4↑ 1↓) | +2676 ± 930 (10↑ 0↓)* |
+| Ambulance response time (s) | -0.82 ± 0.97 (2↑ 8↓) | -0.18 ± 0.97 (4↑ 6↓) | -0.43 ± 0.84 (4↑ 6↓) | -0.7 ± 1.1 (4↑ 6↓) | -0.4 ± 2.0 (4↑ 6↓) | +6.9 ± 3.2 (10↑ 0↓)* |
+| Messages per agent per minute | +0.0047 ± 0.0025 (9↑ 1↓) | +0.0074 ± 0.0039 (9↑ 1↓) | +0.0010 ± 0.0053 (5↑ 5↓) | -0.0037 ± 0.0059 (4↑ 6↓) | -0.0074 ± 0.0057 (1↑ 9↓) | -0.225 ± 0.048 (0↑ 10↓)* |
