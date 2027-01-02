@@ -23,6 +23,16 @@ Tests against **honest**: Mann-Whitney U, two-sided, Holm-corrected per metric; 
 | Avg. time in system (s) | 1 | 1 | 1 | 1 |
 | Avg. waiting time (s) | 1 | 1 | 1 | 1 |
 
+Differences from **honest**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | selfish_x5 | honest_no_credits | selfish_x5_no_credits |
+|---|---:|---:|---:|
+| Waiting time at the selfish junction (s) | identical | identical | +0.07 ± 0.16 (1↑ 0↓) |
+| Waiting time at the other junctions (s) | identical | identical | -0.013 ± 0.029 (0↑ 1↓) |
+| Share of won bids taken by the selfish junction | +0.054 ± 0.030 (10↑ 0↓)* | identical | +0.059 ± 0.027 (10↑ 0↓)* |
+| Avg. time in system (s) | identical | identical | -0.032 ± 0.072 (0↑ 1↓) |
+| Avg. waiting time (s) | identical | identical | -0.031 ± 0.071 (0↑ 1↓) |
+
 ## grid_rush_hour
 
 | variant | Waiting time at the selfish junction (s) | Waiting time at the other junctions (s) | Share of won bids taken by the selfish junction | Avg. time in system (s) | Avg. waiting time (s) |
@@ -41,3 +51,13 @@ Tests against **honest**: Mann-Whitney U, two-sided, Holm-corrected per metric; 
 | Share of won bids taken by the selfish junction | 0.837 | 1 | 1 | 1 |
 | Avg. time in system (s) | 1 | 1 | 1 | 1 |
 | Avg. waiting time (s) | 1 | 1 | 1 | 1 |
+
+Differences from **honest**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | selfish_x5 | honest_no_credits | selfish_x5_no_credits |
+|---|---:|---:|---:|
+| Waiting time at the selfish junction (s) | identical | identical | identical |
+| Waiting time at the other junctions (s) | identical | identical | identical |
+| Share of won bids taken by the selfish junction | +0.017 ± 0.013 (6↑ 0↓) | identical | +0.017 ± 0.013 (6↑ 0↓) |
+| Avg. time in system (s) | identical | identical | identical |
+| Avg. waiting time (s) | identical | identical | identical |
