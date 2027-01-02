@@ -2,7 +2,7 @@
 
 **Traffic lights that negotiate.** In this multi-agent traffic simulator every intersection is an autonomous agent. It controls its own lights and negotiates green time with its neighbours, so congestion does not spread from one junction to the next. Ambulances reserve a corridor of green lights ahead of them.
 
-The project is written entirely in Python (SimPy, OSMnx/NetworkX for the map import, Pygame, Matplotlib, SciPy). It was built for the **Multi-Agent Systems** course (Master, year 2) by the team **GreenWave Agents**.
+The project is written entirely in Python (SimPy, OSMnx/NetworkX for the map import, Pygame, Matplotlib, SciPy). It was built for the **Proiect Colectiv** course (Master, year 2) by the team **GreenWave Agents**.
 
 ![Live view: two ambulances with reserved corridors crossing the grid](docs/demo.gif)
 
@@ -15,8 +15,6 @@ The project is written entirely in Python (SimPy, OSMnx/NetworkX for the map imp
 
 Each member owns the code of their part and works on their own branch. [TEAM.md](TEAM.md) lists which files belong to whom and explains the workflow; CI checks that nobody changes someone else's part.
 
-The project plan is in [docs/TrafficMAS_Planul_Proiectului.pdf](docs/TrafficMAS_Planul_Proiectului.pdf), in Romanian.
-
 ## Results
 
 About 1270 simulations, 10 seeds per configuration, each simulating one hour of traffic plus the time the network needs to empty. Numbers are means; the full tables with 95% confidence intervals and the tests are in `results/<experiment>/summary.md`. Every comparison uses a two-sided Mann-Whitney test with Holm correction; "significant" means p < 0.01.
@@ -28,7 +26,7 @@ Average time a vehicle spends in the network, in seconds (the queue at the gatew
 | scenario | fixed-time | actuated | max-pressure | **negotiation + coordinator** | vs. best baseline |
 |---|---:|---:|---:|---:|---:|
 | grid, off-peak | 123.1 | 92.7 | 113.4 | **90.5** | −2.4% (significant) |
-| grid, saturated | 173.5 | 167.0 | 163.5 | **156.5** | −4.3% (significant) |
+| grid, saturated | 173.5 | 166.9 | 163.5 | **156.5** | −4.3% (significant) |
 | grid, morning rush hour | 169.2 | 151.1 | 152.7 | **141.6** | −6.2% (significant) |
 | grid, accident + closed street | 143.3 | 124.7 | 131.0 | **113.5** | −8.9% (significant) |
 | Craiova city centre | 322.7 | 165.1 | 207.9 | **160.7** | −2.7% (significant) |
@@ -391,7 +389,7 @@ experiments/      YAML experiment definitions
 results/<name>/   runs.csv (one row per run) and summary.md (tables and tests)
 data/             Craiova road network exported from OpenStreetMap (© OpenStreetMap contributors, ODbL)
 scripts/          fetch_osm.py, run_all_experiments.sh
-docs/             figures, demo GIF, project plan
+docs/             figures, demo GIF
 ```
 
 ## Limitations
@@ -406,8 +404,4 @@ docs/             figures, demo GIF, project plan
   The negotiation parameters were tuned the same way.
 - Route announcements are counted in whole 30 s slots, and the search assumes that leaving later never gets a vehicle there earlier. With announcements this is only approximately true, so a route can occasionally be a few seconds off the optimum.
 - The upgrade of parts 2 and 3 was tuned on seeds outside the evaluation seeds, like the baselines.
-- The optional reinforcement-learning baseline from the plan was not implemented.
-
----
-
-[Commit history](https://github.com/YUStulinu/TrafficMAS/commits/main/) · [Contributors](https://github.com/YUStulinu/TrafficMAS/graphs/contributors)
+- The optional reinforcement-learning baseline was not implemented.
