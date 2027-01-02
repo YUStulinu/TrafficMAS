@@ -4,6 +4,8 @@
     python -m trafficmas compare scenarios/grid_heavy.yaml --seeds 3
     python -m trafficmas experiment experiments/main.yaml
     python -m trafficmas analyze results/main
+    python -m trafficmas dashboard results/main
+    python -m trafficmas waves scenarios/grid_light.yaml --out docs/green_waves.png
     python -m trafficmas list
 """
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import statistics
+from pathlib import Path
 
 import yaml
 
@@ -25,11 +28,32 @@ SHOWN = [("completed", "completed", "{:.0f}"), ("unfinished", "unfinished", "{:.
          ("ev_response_time", "ambulance (s)", "{:.1f}"), ("messages_per_agent_min", "msgs/agent/min", "{:.1f}")]
 
 
+def yaml_file(path: str) -> str:
+    """A scenario or experiment file, looked up like `load_yaml` does: from here, then from the project folder."""
+    if not (Path(path).is_file() or (ROOT / path).is_file()):
+        raise argparse.ArgumentTypeError(f"no such file: {path} (`python -m trafficmas list` shows what there is)")
+    return path
+
+
+def results_folder(path: str) -> str:
+    if not all((Path(path) / name).is_file() for name in ("experiment.yaml", "runs.csv")):
+        raise argparse.ArgumentTypeError(f"no finished experiment in {path} (expected a folder like results/main)")
+    return path
+
+
+def positive(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"expected a whole number from 1 up, got {text!r}")
+    return int(text)
+
+
 def parse_assignments(items: list[str] | None) -> dict:
     """key=value pairs; dotted keys build nested dicts (bus.latency=0.5)."""
     out: dict = {}
     for item in items or []:
-        key, _, value = item.partition("=")
+        key, sep, value = item.partition("=")
+        if not sep:   # "-p credits" would otherwise set it to None, which switches it off
+            raise SystemExit(f"expected key=value, got {item!r}")
         node = out
         parts = key.split(".")
         for p in parts[:-1]:
@@ -50,7 +74,8 @@ def cmd_run(args) -> None:
     else:
         summary = sim.run()
     if args.json:
-        print(json.dumps(summary, indent=2))
+        # NaN (the ambulance metrics of a run without ambulances) does not exist in JSON
+        print(json.dumps({k: None if v != v else v for k, v in summary.items()}, indent=2))
         return
     print(f"{sim.name} | controller={sim.controller_name} | seed={sim.seed} | "
           f"simulated {summary['sim_time'] / 60:.0f} min in {summary['wall_time']:.1f} s")
@@ -88,6 +113,38 @@ def cmd_analyze(args) -> None:
     analyze(args.results, docs_dir=args.docs)
 
 
+def cmd_dashboard(args) -> None:
+    from trafficmas.experiments import dashboard
+    dashboard(args.results, docs_dir=args.docs)
+
+
+def cmd_waves(args) -> None:
+    from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
+    from trafficmas.viz.plots import time_space
+    scenario = load_scenario(args.scenario)
+    panels = {}
+    for c in args.controllers:
+        sim = Simulation(scenario, c, seed=args.seed, base_dir=ROOT)
+        for node in (args.origin, args.dest):
+            if node not in sim.net.nodes:
+                raise SystemExit(f"unknown node {node!r}")
+        found = sim.router.route_from_origin(args.origin, args.dest, 0.0)
+        if found is None:
+            raise SystemExit(f"no route from {args.origin} to {args.dest}")
+        links = found[0]
+        trace, probe = CorridorTrace(sim, links), GreenWaveProbe(sim)
+        sim.run()
+        s = probe.summary()
+        panels[f"{c}: platoon ratio {s['platoon_ratio']:.2f}, {s['wave_share']:.0%} of the vehicles in a green wave "
+               "(whole network)"] = (trace.legs, trace.green)
+    positions = [sum(link.length for link in links[:i + 1]) for i in range(len(links))]
+    start = args.start_at
+    time_space(panels, positions, [link.v for link in links[:-1]], (start, start + 60 * args.minutes),
+               f"{scenario['name']}: {args.origin} to {args.dest} (seed {args.seed})", Path(args.out),
+               ylabel="junction")
+    print(f"wrote {args.out}")
+
+
 def cmd_list(_args) -> None:
     print("controllers:", ", ".join(CONTROLLERS))
     print("scenarios:")
@@ -103,7 +160,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="run one simulation")
-    r.add_argument("scenario")
+    r.add_argument("scenario", type=yaml_file)
     r.add_argument("--controller", "-c", default="negotiation_coord", choices=list(CONTROLLERS))
     r.add_argument("--seed", type=int, default=1)
     r.add_argument("--param", "-p", action="append", help="controller parameter, e.g. -p credits=false")
@@ -117,22 +174,39 @@ def main(argv: list[str] | None = None) -> None:
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="all controllers on one scenario, averaged over seeds")
-    c.add_argument("scenario")
-    c.add_argument("--seeds", type=int, default=3)
-    c.add_argument("--controllers", nargs="*")
+    c.add_argument("scenario", type=yaml_file)
+    c.add_argument("--seeds", type=positive, default=3)
+    c.add_argument("--controllers", nargs="+", choices=list(CONTROLLERS))
     c.set_defaults(func=cmd_compare)
 
     e = sub.add_parser("experiment", help="run an experiment file and analyse it")
-    e.add_argument("experiment")
-    e.add_argument("--workers", type=int)
-    e.add_argument("--seeds", type=int, help="override the number of seeds")
+    e.add_argument("experiment", type=yaml_file)
+    e.add_argument("--workers", type=positive)
+    e.add_argument("--seeds", type=positive,
+                   help="a trial with another number of seeds, saved in results/trials/ instead of results/")
     e.add_argument("--docs", help="write the figures to this folder instead of the results folder")
     e.set_defaults(func=cmd_experiment)
 
     a = sub.add_parser("analyze", help="statistics and figures for finished runs")
-    a.add_argument("results")
+    a.add_argument("results", type=results_folder)
     a.add_argument("--docs")
     a.set_defaults(func=cmd_analyze)
+
+    d = sub.add_parser("dashboard", help="one figure comparing every variant on every metric, from finished runs")
+    d.add_argument("results", type=results_folder)
+    d.add_argument("--docs", help="write <name>_dashboard.png to this folder instead of the results folder")
+    d.set_defaults(func=cmd_dashboard)
+
+    w = sub.add_parser("waves", help="time-space diagram of the vehicles and lights along one route")
+    w.add_argument("scenario", type=yaml_file)
+    w.add_argument("--controllers", nargs="+", default=["fixed", "actuated", "negotiation"], choices=list(CONTROLLERS))
+    w.add_argument("--origin", default="W1")
+    w.add_argument("--dest", default="E1")
+    w.add_argument("--seed", type=int, default=1)
+    w.add_argument("--start-at", type=float, default=1500.0)
+    w.add_argument("--minutes", type=float, default=6.0)
+    w.add_argument("--out", default="docs/green_waves.png")
+    w.set_defaults(func=cmd_waves)
 
     lst = sub.add_parser("list", help="list controllers, scenarios and experiments")
     lst.set_defaults(func=cmd_list)

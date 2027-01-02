@@ -66,3 +66,10 @@ figures:
 - metric: disruption_per_ev
   file: emergency_disruption.png
   title: Extra delay caused to the other vehicles, per ambulance (lower is better)
+- metric: ev_delay
+  file: emergency_paired.png
+  title: Ambulance delay with the same traffic, without and with a corridor (lower
+    is better)
+  pair:
+  - negotiation_coord/none
+  - negotiation_coord/corridor

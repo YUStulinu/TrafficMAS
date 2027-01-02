@@ -218,9 +218,9 @@ class LiveView:
         sim = self.sim
         clock = pg.time.Clock()
         t0 = time.perf_counter()
+        watcher = sim.env.process(sim._watch(sim.env))   # counts from time 0, so it starts before the skipped part
         if self.start_at > 0:
             sim.env.run(until=self.start_at)
-        watcher = sim.env.process(sim._watch(sim.env))
         record_start = sim.env.now
         running = True
         while running and not watcher.triggered:

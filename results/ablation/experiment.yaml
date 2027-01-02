@@ -1,6 +1,8 @@
 name: ablation
-description: 'Remove one mechanism of the negotiating controller at a time to see
-  what each contributes.
+description: 'Remove one mechanism at a time to see what each contributes. In no_traffic_info
+  the drivers hear neither the congestion broadcasts nor each other''s intentions,
+  so nobody re-routes and everybody drives the usual free-flow route (closed roads
+  are still announced).
 
   '
 seeds: 10
@@ -31,6 +33,13 @@ variants:
   controller: negotiation_coord
   params:
     commit: false
+- label: no_traffic_info
+  controller: negotiation_coord
+  overrides:
+    coordinator:
+      info_interval: 1000000
+    routing:
+      intentions: false
 metrics:
 - avg_time_in_system
 - avg_wait_time
