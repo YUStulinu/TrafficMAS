@@ -6,7 +6,6 @@ file, `python -m trafficmas waves` for the figure), so the other runs do not pay
 """
 from __future__ import annotations
 
-import math
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING
 
@@ -23,6 +22,8 @@ class GreenWaveProbe:
     """Measures green waves over the demand period of one run, ambulances left out.
 
     * `green_arrivals`: share of the vehicles whose light is green when they reach the stop line.
+      Lights change on whole seconds, so this is the light set at the last whole second. The next one
+      would be too late: by then the junction has already reacted to the vehicle itself.
       Only links between two junctions with lights count: vehicles enter the network at random,
       so no wave can form before the first junction.
     * `platoon_ratio`: `green_arrivals` over the share expected if the lights ignored the
@@ -66,10 +67,13 @@ class GreenWaveProbe:
             if not agent.in_intergreen:
                 self._green[nid, agent.phase] += 1
         for nid, phase in self._due.pop(second, ()):
-            agent = self.signals[nid]
-            self._reached[nid, phase] += 1
-            self.arrivals += 1
-            self.on_green += agent.phase == phase and not agent.in_intergreen
+            self._arrives(nid, phase)
+
+    def _arrives(self, nid: str, phase: int) -> None:
+        agent = self.signals[nid]
+        self._reached[nid, phase] += 1
+        self.arrivals += 1
+        self.on_green += agent.phase == phase and not agent.in_intergreen
 
     def _entered(self, v, link: Link) -> None:
         trip = self.trips.setdefault(v.id, [0, 0, 0, v.wait])   # a wait at the gateway is not a red light
@@ -83,7 +87,11 @@ class GreenWaveProbe:
         trip[3] = v.wait
         if lights_behind and link.v in self.signals and link.v != v.dest:
             phase = self.signals[link.v].node.phase_of[link.id, v.route[v.idx + 1].id]
-            self._due[math.ceil(v.stopline_at)].append((link.v, phase))
+            second = int(v.stopline_at)
+            if second > self.sim.env.now:
+                self._due[second].append((link.v, phase))
+            else:   # a link shorter than one second: the lights of this second have been read already
+                self._arrives(link.v, phase)
 
     def _close_period(self) -> None:
         self.expected += sum(n * self._green[key] for key, n in self._reached.items()) / max(1, self._seconds)

@@ -178,6 +178,14 @@ def fmt_difference(d: Difference) -> str:
     return f"{d.mean:+.{digits}f}{ci} ({d.higher}↑ {d.lower}↓)" + ("*" if d.p < ALPHA else "")
 
 
+def inside(folder: Path, name: str) -> Path:
+    """`name` in `folder`. Names come from a results folder, which may be somebody else's: none may lead out of it."""
+    path = folder / name
+    if not path.resolve().is_relative_to(folder.resolve()):
+        raise ValueError(f"{name!r} is outside {folder}")
+    return path
+
+
 class Results:
     """The saved runs of one experiment, by scenario, variant (label) and metric."""
 
@@ -260,7 +268,7 @@ def analyze(result_dir: str | Path, docs_dir: str | Path | None = None) -> Path:
 
     for fig in cfg.get("figures", []):
         m = fig["metric"]
-        out = Path(docs_dir) / fig["file"] if docs_dir else res.dir / fig["file"]
+        out = inside(Path(docs_dir) if docs_dir else res.dir, fig["file"])
         if "pair" in fig:   # two variants, one line per seed
             a, b = fig["pair"]
             seed_pairs({s: (res.by_seed(s, a, m), res.by_seed(s, b, m)) for s in res.scenarios}, (a, b),
@@ -292,7 +300,7 @@ def dashboard(result_dir: str | Path, docs_dir: str | Path | None = None) -> Pat
     if res.ref:
         note += f" * differs from {res.ref} (Mann-Whitney, Holm-corrected, p < {ALPHA})."
     name = res.cfg["name"]
-    out = Path(docs_dir) / f"{name}_dashboard.png" if docs_dir else res.dir / "dashboard.png"
+    out = inside(Path(docs_dir), f"{name}_dashboard.png") if docs_dir else res.dir / "dashboard.png"
     scorecard(columns, table, f"{name}: every variant on every metric", note, out, highlight=res.ref)
     print(f"wrote {out}")
     return out

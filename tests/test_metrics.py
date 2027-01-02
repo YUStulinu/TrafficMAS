@@ -28,11 +28,20 @@ from trafficmas.metrics.collector import co2_grams, jain_index
 from trafficmas.metrics.waves import CorridorTrace, GreenWaveProbe
 from trafficmas.sim.engine import Simulation
 from trafficmas.viz.live import OCC_STOPS, LiveView, occupancy_colour
-from trafficmas.viz.plots import grouped_bars, seed_pairs
+from trafficmas.viz.plots import SERIES, grouped_bars, seed_pairs
 
 from .conftest import scenario
 
 NAN = float("nan")
+
+
+@pytest.fixture
+def open_figure(monkeypatch):
+    """Keeps the figure a test draws open, and returns it."""
+    monkeypatch.setattr(plt, "close", lambda fig: None)
+    yield plt.gcf
+    monkeypatch.undo()
+    plt.close("all")
 
 
 # ------------------------------------------------------------------ metrics
@@ -145,13 +154,43 @@ def test_green_wave_on_an_empty_arterial(always_green, share):
         assert trace.legs["car"][0][2] is None and not any(trace.green)
 
 
-def test_waves_command_writes_the_figure(monkeypatch, tmp_path):
+@pytest.mark.parametrize("block", [200, 15])   # 15 m takes about a second: some cars arrive before the next look
+def test_an_arrival_is_judged_by_the_light_at_that_moment(block):
+    """Not by the light one second later, when the junction has already reacted to the vehicle."""
+    net = {"type": "grid", "rows": 2, "cols": 3, "block": block}
+    sim = Simulation(scenario(rate=2500, duration=600, network=net), "negotiation", seed=3)
+    probe = GreenWaveProbe(sim)
+    lights, due = {}, []
+
+    def follow(env):
+        while env.now <= sim.duration:
+            for nid, a in probe.signals.items():
+                lights[nid, int(env.now)] = None if a.in_intergreen else a.phase
+            for link in sim.net.links.values():
+                for v in link.travellers.values():
+                    if v.entered_at == env.now and v.idx and link.v != v.dest:
+                        phase = sim.net.nodes[link.v].phase_of[link.id, v.route[v.idx + 1].id]
+                        due.append((v.stopline_at, link.v, phase))
+            yield env.timeout(1.0)
+    sim.env.process(follow(sim.env))
+    sim.run()
+    due = [d for d in due if d[0] < sim.duration + 1]
+    assert probe.arrivals == len(due) > 200
+    assert probe.on_green == sum(lights[nid, int(t)] == phase for t, nid, phase in due)
+    assert probe.on_green != sum(lights.get((nid, math.ceil(t))) == phase for t, nid, phase in due)
+
+
+def test_waves_command_writes_the_figure(monkeypatch, open_figure, tmp_path):
     f = tmp_path / "s.yaml"
     f.write_text(yaml.safe_dump(scenario(rate=2000, duration=200, drain=100)), encoding="utf-8")
     out = tmp_path / "w.png"
     args = ["waves", str(f), "--controllers", "fixed", "--dest", "E1", "--start-at", "60", "--minutes", "2"]
     main([*args, "--out", str(out)])
-    assert plt.imread(out).size
+    assert out.stat().st_size
+    ax, = open_figure().axes
+    moving = [line for line in ax.lines if len(set(line.get_ydata())) > 1]
+    red = [line for line in ax.lines if line.get_color() == SERIES[7]]
+    assert len(moving) > 5 and red   # vehicles on their way, and lights that stop them
     with pytest.raises(SystemExit, match="unknown node"):
         main([*args, "--origin", "nowhere", "--out", str(out)])
 
@@ -316,15 +355,6 @@ def test_runs_of_the_paired_baseline_are_not_a_variant(tmp_path):
     assert res.values("town", "fixed/corridor", "disruption_per_ev") == [100.0] * 3
 
 
-@pytest.fixture
-def open_figure(monkeypatch):
-    """Keeps the figure a test draws open, and returns it."""
-    monkeypatch.setattr(plt, "close", lambda fig: None)
-    yield plt.gcf
-    monkeypatch.undo()
-    plt.close("all")
-
-
 def test_bars_below_zero_are_visible(open_figure, tmp_path):
     data = {"none": [(73.0, 165.0), (3.0, 303.0)], "corridor": [(5533.0, 948.0), (-6354.0, 6562.0)]}
     grouped_bars(["grid", "craiova"], data, "extra delay", "", tmp_path / "f.png")
@@ -346,6 +376,15 @@ def test_seed_pairs_draw_one_line_per_common_seed(open_figure, tmp_path):
     assert ax.lines[0].get_color() == ax.lines[2].get_color() != ax.lines[1].get_color()
     assert ax.get_ylim()[0] == 0 and not empty.lines
     assert len(open_figure().legends[0].get_texts()) == 3
+
+
+def test_a_tied_seed_is_not_drawn_as_a_win(open_figure, tmp_path):
+    seed_pairs({"grid": ({1: 30.0, 2: 40.0, 3: 20.0}, {1: 20.0, 2: 45.0, 3: 20.0})}, ("a", "b"), "delay", "",
+               tmp_path / "f.png")
+    ax, = open_figure().axes
+    assert len({line.get_color() for line in ax.lines}) == 4   # lower, higher, equal, mean
+    assert ax.get_title(loc="left") == "grid: lower in 1 of 3 seeds"
+    assert "one seed, equal" in [t.get_text() for t in open_figure().legends[0].get_texts()]
 
 
 def test_missing_values_are_left_out_and_axes_start_at_zero(open_figure, tmp_path):
@@ -401,6 +440,39 @@ def test_expand_lists_every_scenario_variant_and_seed():
     assert [j["seed"] for j in runner.expand({**cfg, "seeds": 2})][:2] == [1, 2]
 
 
+@pytest.mark.parametrize("change, message", [
+    ({"seeds": [1, 2, 1]}, "every seed .* repeated: \\[1\\]"),
+    ({"controllers": ["fixed", "fixed"]}, "every label .*'fixed'"),
+    ({"scenarios": ["a/town.yaml", "b/town.yaml"]}, "every scenario name .*'town'"),
+    ({"name": "../elsewhere"}, "folder in results"),
+    ({"name": ".."}, "folder in results"),
+])
+def test_an_experiment_that_would_mix_up_its_results_is_refused(monkeypatch, tmp_path, change, message):
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "town.yaml").write_text("demand: {rate: 10}", encoding="utf-8")
+    cfg = {"name": "tiny", "scenarios": ["a/town.yaml"], "controllers": ["fixed"], "seeds": 2, **change}
+    (tmp_path / "tiny.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    with pytest.raises(ValueError, match=message):
+        runner.run_experiment("tiny.yaml", workers=1)
+    assert not (tmp_path / "results").exists()
+
+
+def test_figures_cannot_be_written_outside_their_folder(tmp_path):
+    results = tmp_path / "results"
+    results.mkdir()
+    for name in ("../out.png", str(tmp_path / "out.png")):
+        finished(results, RUNS, figures=[{"metric": "spillback_link_s", "file": name}])
+        with pytest.raises(ValueError, match="outside"):
+            analyze(results)
+    finished(results, RUNS, name="../../demo")
+    with pytest.raises(ValueError, match="outside"):
+        dashboard(results, docs_dir=tmp_path / "docs")
+    assert [p.name for p in tmp_path.iterdir()] == ["results"]
+
+
 def test_a_saved_run_can_be_repeated_from_its_scenario_variant_and_seed(monkeypatch, tmp_path):
     town = tmp_path / "town.yaml"
     town.write_text(yaml.safe_dump(scenario(rate=1500, duration=120, drain=300)), encoding="utf-8")
@@ -433,18 +505,39 @@ def test_a_trial_with_fewer_seeds_leaves_the_saved_results_alone(monkeypatch, tm
     assert runner.run_experiment(tmp_path / "tiny.yaml", workers=1, seeds=2) == saved   # what the file asks for
 
 
-def test_an_interrupted_experiment_leaves_the_saved_results_alone(monkeypatch, tmp_path):
-    def crash(**kw):
+@pytest.mark.parametrize("stop_at", ["second run", "writing"])
+def test_an_interrupted_experiment_leaves_the_saved_results_alone(monkeypatch, tmp_path, stop_at):
+    done = []
+
+    class Pool:
+        """Runs the jobs here, one at a time, and stops in the middle of the second one."""
+        def __init__(self, **kw): ...
+        def __enter__(self): return self
+        def __exit__(self, *exc): ...
+
+        def map(self, run, jobs, chunksize):
+            for job in jobs:
+                if done and stop_at == "second run":
+                    raise KeyboardInterrupt
+                done.append(job["seed"])
+                yield {"scenario": "town", "label": job["label"], "seed": job["seed"]}
+
+    def crash(*args):
         raise KeyboardInterrupt
+    if stop_at == "writing":
+        monkeypatch.setattr(runner.os, "replace", crash)
     saved = tmp_path / "results" / "demo"
     saved.mkdir(parents=True)
     finished(saved, RUNS)
     before = {p.name: p.read_bytes() for p in saved.iterdir()}
-    (tmp_path / "demo.yaml").write_text(yaml.safe_dump({"name": "demo", "scenarios": [], "seeds": 3}), encoding="utf-8")
+    (tmp_path / "town.yaml").write_text("demand: {rate: 10}", encoding="utf-8")
+    cfg = {"name": "demo", "scenarios": [str(tmp_path / "town.yaml")], "controllers": ["fixed"], "seeds": 3}
+    (tmp_path / "demo.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
     monkeypatch.setattr(runner, "ROOT", tmp_path)
-    monkeypatch.setattr(runner, "ProcessPoolExecutor", crash)
+    monkeypatch.setattr(runner, "ProcessPoolExecutor", Pool)
     with pytest.raises(KeyboardInterrupt):
         runner.run_experiment(tmp_path / "demo.yaml")
+    assert done == ([1] if stop_at == "second run" else [1, 2, 3])
     assert {p.name: p.read_bytes() for p in saved.iterdir()} == before
 
 
@@ -509,6 +602,9 @@ def test_json_output_is_valid_json(capsys, tmp_path):
 def test_occupancy_colour_runs_from_empty_to_full():
     assert [occupancy_colour(r) for r, _ in OCC_STOPS] == [c for _, c in OCC_STOPS]
     assert occupancy_colour(-1) == OCC_STOPS[0][1] and occupancy_colour(2) == OCC_STOPS[-1][1]
+    for (r0, c0), (r1, c1) in zip(OCC_STOPS, OCC_STOPS[1:], strict=False):   # halfway between two stops
+        middle = [(a + b) / 2 for a, b in zip(c0, c1, strict=True)]
+        assert occupancy_colour((r0 + r1) / 2) == pytest.approx(middle, abs=1)
 
 
 @pytest.mark.parametrize("start_at", [0, 150])
