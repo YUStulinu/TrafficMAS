@@ -25,3 +25,13 @@ Tests against **after**: Mann-Whitney U, two-sided, Holm-corrected per metric; K
 | Spillback (link-seconds) | 0.000117 | 1 | 0.0437 | 0.0701 | 0.849 | 1 | 1 |
 | Fairness (Jain index) | 2.31e-10 | 0.0011 | 0.0011 | 0.00526 | 0.546 | 0.91 | 0.162 |
 | Messages per agent per minute | 6.29e-10 | 0.0011 | 0.0144 | 0.0772 | 0.0011 | 0.108 | 0.307 |
+
+Differences from **after**, seed by seed: a seed gives every variant the same traffic, so each run is compared with the reference run of its own seed. Mean difference ± 95% confidence interval, then the number of seeds in which the variant is higher (↑) and lower (↓). * p < 0.01 (paired t-test, Holm-corrected per metric).
+
+| metric | fixed | actuated | max_pressure | before | after_no_bids | after_no_coordinator |
+|---|---:|---:|---:|---:|---:|---:|
+| Avg. time in system (s) | +77.3 ± 7.7 (10↑ 0↓)* | +47 ± 19 (10↑ 0↓)* | +34.9 ± 8.3 (10↑ 0↓)* | +8.8 ± 4.0 (9↑ 1↓)* | +0.0 ± 4.0 (3↑ 7↓) | -1.7 ± 3.0 (5↑ 5↓) |
+| Avg. waiting time (s) | +72.8 ± 8.4 (10↑ 0↓)* | +47 ± 19 (10↑ 0↓)* | +34.8 ± 8.3 (10↑ 0↓)* | +8.5 ± 4.0 (9↑ 1↓)* | +0.1 ± 3.9 (3↑ 7↓) | -1.7 ± 3.0 (5↑ 5↓) |
+| Spillback (link-seconds) | -1050 ± 1733 (4↑ 6↓) | +4164 ± 2186 (10↑ 0↓)* | +3318 ± 1620 (10↑ 0↓)* | +1673 ± 862 (10↑ 0↓)* | +33 ± 1158 (5↑ 5↓) | +154 ± 819 (7↑ 3↓) |
+| Fairness (Jain index) | -0.086 ± 0.022 (0↑ 10↓)* | -0.115 ± 0.032 (0↑ 10↓)* | -0.046 ± 0.023 (1↑ 9↓)* | -0.012 ± 0.024 (4↑ 6↓) | +0.000 ± 0.019 (4↑ 6↓) | +0.027 ± 0.017 (8↑ 2↓) |
+| Messages per agent per minute | +24.3 ± 3.6 (10↑ 0↓)* | +12.5 ± 7.9 (10↑ 0↓) | +5.4 ± 3.9 (9↑ 1↓) | -13.9 ± 2.5 (0↑ 10↓)* | -3.4 ± 1.8 (2↑ 8↓)* | -1.6 ± 1.2 (2↑ 8↓) |

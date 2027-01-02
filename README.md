@@ -17,7 +17,7 @@ Each member owns the code of their part and works on their own branch. [TEAM.md]
 
 ## Results
 
-About 1270 simulations, 10 seeds per configuration, each simulating one hour of traffic plus the time the network needs to empty. Numbers are means; the full tables with 95% confidence intervals and the tests are in `results/<experiment>/summary.md`. Every comparison uses a two-sided Mann-Whitney test with Holm correction; "significant" means p < 0.01.
+About 1590 simulations, 10 seeds per configuration, each simulating one hour of traffic plus the time the network needs to empty. Numbers are means; the full tables with 95% confidence intervals and the tests are in `results/<experiment>/summary.md`. A seed gives every controller the same traffic, so the variants are compared seed by seed (paired t-test with Holm correction); "significant" means p < 0.01 in that test. The summaries also give the two-sided Mann-Whitney test, which ignores the pairing and misses small differences that appear in every seed.
 
 ### 1. Negotiation against the classic controllers
 
@@ -49,26 +49,30 @@ The queues over the morning rush hour show the same picture: negotiation drains 
 
 ![Queues during the rush hour](docs/rush_hour_queues.png)
 
+All metrics of this experiment on one page, coloured by the distance from the best controller: [docs/main_dashboard.png](docs/main_dashboard.png).
+
 **What it costs.** With negotiation the system exchanges 7 to 21 messages per agent per minute, against 7 to 15 with the classic controllers. The messages that every controller shares are the status reports, the congestion broadcasts and the route announcements of the drivers; the difference is the platoon notices and the bids.
 
 **Fairness** (Jain index of the waiting times per approach) is clearly better on the saturated grid: 0.78 against at most 0.71 for the baselines. It is about the same off-peak (0.95 vs. 0.96) and lower in the accident scenario (0.65 vs. 0.71 for max-pressure). The reason is that negotiation serves the busiest approaches first.
 
 ### 2. Ambulances
 
-| | grid: response time (s) | grid: delay vs. free flow (s) | Craiova: response (s) | Craiova: delay (s) |
+| | grid: response time (s) | grid: delay vs. an empty road (s) | Craiova: response (s) | Craiova: delay (s) |
 |---|---:|---:|---:|---:|
-| negotiation, no priority | 81.7 | 24.7 | 112.1 | 18.3 |
-| negotiation, local pre-emption | 62.8 | 5.8 | 102.2 | 8.0 |
-| **negotiation, reserved corridor** | **61.8** | **4.7** | **102.8** | **8.8** |
-| fixed-time, reserved corridor | 63.5 | 4.8 | 112.1 | 12.9 |
+| negotiation, no priority | 81.7 | 32.7 | 112.1 | 28.6 |
+| negotiation, local pre-emption | 62.8 | 13.8 | 102.2 | 18.7 |
+| **negotiation, reserved corridor** | **61.8** | **12.9** | **102.8** | **19.3** |
+| fixed-time, reserved corridor | 63.5 | 14.4 | 112.1 | 27.6 |
 
-With a corridor, an ambulance loses 81% less time on the grid than without priority, and 52% less in Craiova. The reserved corridor and local pre-emption perform the same: the corridor is slightly ahead on the grid and slightly behind in Craiova, and neither difference is significant.
+With a corridor, an ambulance loses 61% less time on the grid than without priority, and 33% less in Craiova. The reserved corridor and local pre-emption perform the same: the corridor is slightly ahead on the grid and slightly behind in Craiova, and neither difference is significant.
 
-The clearer effect is on the **other vehicles**. Each run with ambulances is paired with the same run without them. Under fixed-time control, every ambulance with priority costs the rest of the traffic 5000–5500 vehicle-seconds on the grid. Under negotiation it costs 500–760, about 7 to 10 times less, because the agents empty the queues that the ambulance left behind instead of going back to a fixed cycle. In Craiova the picture is noisier. Under negotiation the cost of an ambulance to the others cannot be told from zero (between −130 and +210 vehicle-seconds, with confidence intervals of about ±500). Under fixed-time control, priority even *lowers* the total delay (by 3700–6400 vehicle-seconds), because interrupting the badly congested fixed cycle acts like a little adaptive control.
+The clearer effect is on the **other vehicles**. Each run with ambulances is paired with the same run without them. Under fixed-time control, every ambulance with priority costs the rest of the traffic 5000–5500 vehicle-seconds on the grid. Under negotiation it costs 500–760, about 7 to 10 times less, because the agents empty the queues that the ambulance left behind instead of going back to a fixed cycle. In Craiova the picture is noisier. Under negotiation the cost of an ambulance to the others cannot be told from zero (between −130 and +210 vehicle-seconds, with confidence intervals of about ±500). Under fixed-time control the average is lower with priority (by 3700–6400 vehicle-seconds), but both confidence intervals include zero, so these runs do not show a real effect.
 
-In the conflict scenario, two ambulances reach junction n1_2 at the same moment. The one with the higher priority keeps its slot; the other is refused and re-plans its route.
+In the conflict scenario, two ambulances reach junction n1_2 at the same moment. The one with the higher priority keeps its slot; the other is refused and looks for a detour. In all ten seeds that detour would be 38–61% slower than the planned route, above the 30% limit, so the ambulance keeps its route and crosses the junction without a reservation.
 
 ![Ambulance response time](docs/emergency_response.png)
+
+The same comparison seed by seed: [docs/emergency_paired.png](docs/emergency_paired.png).
 
 ### 3. Ablation: what each mechanism contributes
 
@@ -78,12 +82,13 @@ In the conflict scenario, two ambulances reach junction n1_2 at the same moment.
 | zone coordinator | 156.4 | 141.5 | 113.5 | 160.7 |
 | Contract Net bids | 156.6 | 141.6 | 113.5 | 160.7 |
 | credits | 156.5 | 141.6 | 113.5 | 160.7 |
-| platoon messages | 156.8 | 141.6 | 114.0 | 160.6 |
-| **commitment to the current phase** | **500.1** | **341.0** | **150.4** | **211.9** |
+| platoon messages | 156.8 | 141.6 | 114.0 | 160.5 |
+| **commitment to the current phase** | **500.1** | **340.9** | **150.4** | **211.9** |
+| **traffic information for the drivers** | **1204.3** | **625.0** | **297.2** | **176.6** |
 
-The result is unambiguous: **almost all of the gain comes from the BDI commitment** together with the pressure scoring. Without the commitment, the agents reconsider their phase every few seconds and lose a 4 s intergreen each time. Under saturation the grid then collapses into spillback.
+Two mechanisms carry the result. The first is the **BDI commitment**. Without it, the agents reconsider their phase every few seconds and lose a 4 s intergreen each time. Under saturation the grid then collapses into spillback. The second is the **traffic information**: when the drivers hear neither the congestion broadcasts nor each other's intentions, everybody keeps the usual free-flow route and the few shortest routes fill up.
 
-The Contract Net, the credits, the coordinator and the platoons change the result by less than 0.5%, and none of these differences is significant. The reason is that they only act when a link is close to full, and the controller already keeps links from filling up: a whole hour of saturated traffic triggers only about 55 accepted bids in the entire network. Raising the bid weight 4–8× changes nothing either.
+The Contract Net, the credits, the coordinator and the platoons change the result by less than 0.5%. Only one of these differences is significant, and it is very small: without the platoon messages, the accident scenario is 0.5 s (0.43%) slower. The reason is that they only act when a link is close to full, and the controller already keeps links from filling up: a whole hour of saturated traffic triggers only about 56 accepted bids in the entire network. Raising the bid weight 4–8× changes nothing either.
 
 So in these scenarios the negotiation layer is a safety net that is almost never needed. Section 7 tests it on a network with much shorter links, where spillback cannot be avoided locally.
 
@@ -125,12 +130,12 @@ Average time in the network, in seconds:
 | scenario | before | anticipation only | intentions only | **after** | change |
 |---|---:|---:|---:|---:|---:|
 | grid, off-peak | 91.4 | 90.7 | 91.2 | **90.5** | −1.0% (significant) |
-| grid, saturated | 159.9 | 159.7 | 156.6 | **156.5** | −2.1% (p = 0.01) |
-| grid, morning rush hour | 143.5 | 143.2 | 141.7 | **141.6** | −1.3% (not significant) |
-| grid, accident + closed street | 114.2 | 114.1 | 113.9 | **113.5** | −0.5% (not significant) |
+| grid, saturated | 159.9 | 159.7 | 156.6 | **156.5** | −2.1% (significant) |
+| grid, morning rush hour | 143.5 | 143.2 | 141.7 | **141.6** | −1.3% (significant) |
+| grid, accident + closed street | 114.2 | 114.1 | 113.9 | **113.5** | −0.5% (significant) |
 | Craiova city centre | 167.6 | 162.3 | 166.1 | **160.7** | −4.1% (significant) |
 
-The two mechanisms help in different places. Anticipation matters on the real network, where the junctions are irregular and the queues short; intention sharing matters on the saturated grid, where there are parallel routes to spread over.
+On the saturated grid, in the rush hour and in the accident scenario the gains are small but appear in at least 9 of the 10 seeds; Mann-Whitney does not find them. The two mechanisms help in different places. Anticipation matters on the real network, where the junctions are irregular and the queues short; intention sharing matters on the saturated grid, where there are parallel routes to spread over.
 
 Only about half of the drivers follow the traffic information in these scenarios, which limits what routing can do. The same comparison for a fleet in which **every driver is informed** shows the full effect:
 
@@ -138,8 +143,8 @@ Only about half of the drivers follow the traffic information in these scenarios
 |---|---:|---:|---:|
 | grid, saturated | 171.6 | **148.6** | −13.4% (significant) |
 | grid, morning rush hour | 152.1 | **135.1** | −11.2% (significant) |
-| grid, accident + closed street | 110.9 | **105.6** | −4.8% (significant) |
-| Craiova city centre | 166.7 | **157.6** | −5.5% (significant) |
+| grid, accident + closed street | 110.9 | **105.6** | −4.7% (significant) |
+| Craiova city centre | 166.6 | **157.6** | −5.5% (significant) |
 
 Without intention sharing, informing everybody made the saturated grid *slower* than the mixed fleet (171.6 s against 159.9 s): the drivers herd. With it, a fully informed fleet is the fastest configuration measured.
 
@@ -159,7 +164,7 @@ The price is communication. A route announcement is one message, which adds up t
 | after, without bids | 157.0 |
 | after, without the coordinator | 155.2 |
 
-Negotiation is significantly faster than all three classic controllers here (18% faster than max-pressure). The upgraded controller is 5.3% faster than the old one, but the run-to-run spread is large and that difference is not significant. The hypothesis itself is not confirmed: even in this regime the bids change nothing, and the coordinator's directives do not help. The junction at the end of a full link can see that the link is full by itself, so a bid from its neighbour tells it nothing new. What neighbours can usefully exchange is information the other one cannot observe, which is what the route announcements of the vehicles do.
+Negotiation is significantly faster than all three classic controllers here (18% faster than max-pressure). The upgraded controller is 5.3% faster than the old one, in 9 of the 10 seeds (significant). The hypothesis itself is not confirmed: even in this regime the bids change nothing, and the coordinator's directives do not help. The junction at the end of a full link can see that the link is full by itself, so a bid from its neighbour tells it nothing new. What neighbours can usefully exchange is information the other one cannot observe, which is what the route announcements of the vehicles do.
 
 ### 8. Simulation speed
 
@@ -198,6 +203,26 @@ The snapshot and the timing are reproducible with `scripts/benchmark.py`:
 .venv/Scripts/python scripts/benchmark.py time --repeat 3                 # the 16 runs above, one at a time
 ```
 
+### 9. Green waves without a coordinator
+
+Do green waves appear from local negotiation alone? `experiments/waves.yaml` runs negotiation without the coordinator and measures the **platoon ratio**: the share of vehicles that reach a stop line on green, divided by the share of the time that the light is green. A value of 1 is what lights that ignore the traffic would give.
+
+| variant | grid, off-peak | grid, rush hour | grid, saturated | Craiova |
+|---|---:|---:|---:|---:|
+| fixed-time | 1.05 | 1.02 | 1.01 | 1.21 |
+| actuated | 1.22 | 1.08 | 1.03 | 1.21 |
+| max-pressure | 0.95 | 0.98 | 0.98 | 0.86 |
+| **negotiation, no coordinator** | **1.21** | **1.04** | **1.02** | **1.19** |
+| without platoon messages | 1.21 | 1.03 | 1.01 | 1.19 |
+| without anticipation | 1.15 | 1.03 | 1.01 | 1.11 |
+| queues only | 0.99 | 1.00 | 1.00 | 0.94 |
+
+Off-peak, the green does come when the vehicles do (1.21 against 1.05 for fixed-time). It comes from looking ahead: with the queues alone the ratio falls to 0.99, and in Craiova from 1.19 to 0.94. Negotiation is not better at it than actuated control, and in Craiova fixed-time reaches the same value (1.21).
+
+Real waves stay rare. Off-peak only 6.9% of the vehicles cross three junctions in a row without stopping, about as many as with fixed-time (6.6%) and fewer than with actuated control (18.0%). The negotiated greens are short: a vehicle finds a green sooner, but a whole platoon does not fit in it.
+
+![Vehicles and lights along one arterial](docs/green_waves.png)
+
 ### The Craiova network in the live view
 
 ![Craiova city centre, live view at the peak of the rush hour](docs/craiova_live.png)
@@ -218,8 +243,14 @@ Python 3.11 or newer is required. The live view uses `pygame-ce`, the maintained
 | `python -m trafficmas compare <scenario> --seeds 3` | every controller on one scenario, averaged over seeds |
 | `python -m trafficmas experiment experiments/main.yaml --docs docs` | a full experiment in parallel processes, then statistics and figures |
 | `python -m trafficmas analyze results/main` | statistics and figures again from the saved runs |
+| `python -m trafficmas dashboard results/main --docs docs` | all metrics of an experiment on one page |
+| `python -m trafficmas waves scenarios/grid_light.yaml` | vehicles and lights along one arterial, drawn for three controllers |
 | `python -m trafficmas list` | controllers, scenarios and experiments |
-| `bash scripts/run_all_experiments.sh` | the experiments of sections 1–6: about 900 simulations, 10 minutes on 16 cores (section 7: `experiments/upgrade.yaml` and `experiments/upgrade_tight.yaml`, another 370) |
+| `bash scripts/run_all_experiments.sh` | the experiments of sections 1–6 and 9: about 1200 simulations, 10–15 minutes on 16 cores (section 7: `experiments/upgrade.yaml` and `experiments/upgrade_tight.yaml`, another 370) |
+
+`experiment` replaces the saved results in `results/<name>/`. With `--seeds N` it is a trial: the results go to `results/trials/` and the saved ones stay as they are.
+
+The project report (in Romanian) and a demo video are in [docs/report](docs/report).
 
 Options of `run`:
 - `-p key=value` sets a controller parameter, e.g. `-p credits=false`;
@@ -346,7 +377,7 @@ Because of that minimum gain, a re-plan only has to find a route that beats the 
 ## Tests
 
 ```bash
-.venv/Scripts/python -m pytest -q        # 202 tests, about a minute
+.venv/Scripts/python -m pytest -q        # 265 tests, about a minute
 .venv/Scripts/ruff check trafficmas tests scripts
 ```
 
@@ -361,6 +392,7 @@ The harder tests run whole simulations and check properties that must hold at ev
 - **Ambulances.** No junction stays held for an ambulance that has passed or changed route, no reservation is left at the end, also with 3 s of latency and half of the messages lost; a corridor over that radio still beats no priority.
 - **Intention sharing.** With every driver informed it must shorten the trips by at least 5%; all announced plans are withdrawn when the trips end.
 - **Invariants on random configurations** (`tests/test_invariants.py`): nothing is served on red, saturation flow and link storage are respected, and no vehicle is lost or duplicated.
+- **Evaluation** (`tests/test_metrics.py`): the metrics against hand-computed cases, the statistics against textbook values, and the platoon ratio against the light at the moment of arrival. An interrupted experiment or a trial leaves the saved results alone, and watching or recording a run does not change it.
 - Scenarios that name unknown links or nodes fail at start with a clear error.
 - **Detours and closed roads.** A refused ambulance re-plans around the junction when the detour is at most 30% slower, frees the slots it no longer needs and requests the new corridor; a vehicle facing a closed road with no alternative waits for it to reopen.
 - **The speed-ups stay exact.** A bounded search returns the unbounded answer or nothing, the reported arrival is the route's cost bit for bit, the fast rounding equals `round()`, and A\* pops at most 70% of the heap entries of a plain Dijkstra.
@@ -381,7 +413,7 @@ trafficmas/
   control/  classic.py negotiation.py               (2) fixed, actuated, max-pressure, negotiation
   agents/  vehicle.py emergency.py                  (3) drivers and ambulances
   routing/  router.py                               (3) time-dependent A*, congestion board
-  metrics/  collector.py                            (4) trip records, samples, CO2, fairness
+  metrics/  collector.py waves.py                   (4) trip records, samples, CO2, fairness, green waves
   viz/  live.py plots.py                            (4) Pygame view, figures
   experiments/  runner.py analysis.py               (4) parallel runs, statistics
 scenarios/        YAML scenarios
@@ -389,12 +421,12 @@ experiments/      YAML experiment definitions
 results/<name>/   runs.csv (one row per run) and summary.md (tables and tests)
 data/             Craiova road network exported from OpenStreetMap (© OpenStreetMap contributors, ODbL)
 scripts/          fetch_osm.py, run_all_experiments.sh
-docs/             figures, demo GIF
+docs/             figures, demo GIF, report and video
 ```
 
 ## Limitations
 
-- The traffic model is mesoscopic, not microscopic. There is no car following or lane changing, and a queue's length counts vehicles, not metres of road. This keeps a one-hour simulation of a city district at a few seconds, which made the roughly 1270 runs of the experiments possible.
+- The traffic model is mesoscopic, not microscopic. There is no car following or lane changing, and a queue's length counts vehicles, not metres of road. This keeps a one-hour simulation of a city district at a few seconds, which made the roughly 1590 runs of the experiments possible.
 - Left turns do not yield to oncoming traffic, there are no pedestrians, and right turns on red are not allowed.
 - CO2 is a simple estimate (150 g/km driving, 0.5 g/s idling, 10 g per stop), meant only to compare controllers with each other.
 - The baselines were tuned on the grid with two seeds outside the evaluation seeds:
